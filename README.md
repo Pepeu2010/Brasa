@@ -138,8 +138,6 @@ A Brasa é software livre. As licenças e os avisos de direitos autorais do cód
 
 Distribuído sob a licença **GPL-3.0-or-later**. Consulte o arquivo [<strong>LICENSE</strong>](LICENSE).
 
-A Brasa é um projeto independente, sem vínculo ou afiliação com a Rockstar Games ou a Take-Two Interactive.
-
 ---
 
 <div align="center">
