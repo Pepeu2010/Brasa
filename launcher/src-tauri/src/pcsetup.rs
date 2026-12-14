@@ -675,6 +675,14 @@ const REMAPPERS: &[(&str, &str)] = &[
     ("antimicrox.exe", "AntiMicroX"),
 ];
 const OVERLAYS: &[(&str, &str)] = &[("rtss.exe", "RivaTuner Statistics Server"), ("msiafterburner.exe", "MSI Afterburner")];
+/// Programs that hold video memory the whole time (13/12: ~440 MB of an 8 GB card between them),
+/// which the game's budget loses: the detail governor then lowers textures from the start.
+const VRAM_HOLDERS: &[(&str, &str)] = &[
+    ("wallpaper64.exe", "Wallpaper Engine"),
+    ("wallpaper32.exe", "Wallpaper Engine"),
+    ("amdrsserv.exe", "gravação da AMD (Instant Replay)"),
+    ("lively.exe", "Lively Wallpaper"),
+];
 
 fn running(list: &[(&str, &'static str)], procs: &[String]) -> Vec<&'static str> {
     let mut found: Vec<&'static str> = list.iter().filter(|(exe, _)| procs.iter().any(|p| p == exe)).map(|(_, n)| *n).collect();
@@ -703,6 +711,21 @@ fn check_controllers(procs: &[String]) -> Check {
             ),
         )
     }
+}
+
+fn check_vram_holders(procs: &[String]) -> Option<Check> {
+    let found = running(VRAM_HOLDERS, procs);
+    (!found.is_empty()).then(|| {
+        Check::new(
+            "vramholders",
+            "Programas que gastam VRAM",
+            Status::Warn,
+            format!(
+                "{} aberto: ocupa VRAM o tempo todo, e numa placa de 8 GB o jogo perde detalhe de textura por isso. Feche antes de jogar (na AMD, desligue Instant Replay no Adrenalin).",
+                found.join(", ")
+            ),
+        )
+    })
 }
 
 fn check_overlays(procs: &[String]) -> Option<Check> {
@@ -768,6 +791,7 @@ pub fn run_checks(config: &Config, root: &Path, console: &str, texture: &str) ->
     checks.push(check_shader_replace(config, root));
     checks.push(check_controllers(&procs));
     checks.extend(check_overlays(&procs));
+    checks.extend(check_vram_holders(&procs));
     checks.push(check_memory(&facts, &config.paths.cache_dir));
     checks
 }
@@ -840,6 +864,15 @@ pub fn apply(id: &str, config: &Config, root: &Path) -> Result<String> {
 
 #[cfg(test)]
 mod tests {
+
+    #[test]
+    fn vram_holders_warn_only_when_running() {
+        assert!(check_vram_holders(&["explorer.exe".into()]).is_none());
+        let c = check_vram_holders(&["wallpaper64.exe".into(), "amdrsserv.exe".into()]).unwrap();
+        assert_eq!(c.status, Status::Warn);
+        assert!(c.detail.contains("Wallpaper Engine") && c.detail.contains("Instant Replay"), "{}", c.detail);
+    }
+
     use super::*;
 
     #[test]

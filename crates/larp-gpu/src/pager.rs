@@ -1790,7 +1790,23 @@ pub fn title_pause_reasons() -> Option<u8> {
 /// Brasa: the title is paused (its menu, its map): what it loads there is gone on the way back,
 /// so the memory governors take no step for it (13/12: each pause left the textures thinned).
 pub fn title_paused() -> bool {
-    title_pause_reasons().is_some_and(|r| r != 0)
+    let paused = title_pause_reasons().is_some_and(|r| r != 0);
+    if WAS_PAUSED.swap(paused, Relaxed) && !paused {
+        RESUMES.fetch_add(1, Relaxed);
+    }
+    paused
+}
+
+static WAS_PAUSED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+static RESUMES: AtomicU64 = AtomicU64::new(0);
+
+/// Brasa: whether the title came back from a pause since this caller's `seen`: the temporal
+/// passes (upscaler, frame generation) then drop their history, which holds the frames before
+/// the menu (13/12: smears and grain on the first frames back).
+pub fn resumed_since(seen: &AtomicU64) -> bool {
+    title_paused();
+    let now = RESUMES.load(Relaxed);
+    seen.swap(now, Relaxed) != now
 }
 
 /// the limiter's budget from the elastic budget's `next`, the pool's own

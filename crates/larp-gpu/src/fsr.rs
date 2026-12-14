@@ -410,6 +410,7 @@ pub(crate) fn dispatch(ctx: &Context, ctx_flags: u32, desc: *const u8, title_lis
             // the pre-exposure guarded as the DLSS path guards it, and the history
             // reset at the first good frame after a bad one ([`guard_pre_exposure`]).
             let (pre_exposure, reset) = guard_pre_exposure(d.pre_exposure, d.reset != 0);
+            let reset = reset | crate::pager::resumed_since(&RESUME_SEEN);
             d.pre_exposure = pre_exposure;
             d.reset = u8::from(reset);
             history_reset = reset;
@@ -537,3 +538,6 @@ pub(crate) fn report(frames: f64) -> String {
         REFUSED.load(Relaxed),
     )
 }
+
+/// Brasa: the pause count this pass last saw ([`crate::pager::resumed_since`]).
+static RESUME_SEEN: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);

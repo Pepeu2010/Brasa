@@ -541,7 +541,7 @@ pub(crate) fn tag(
         projection,
         jitter: input.jitter,
         motion_scale: input.vectors_scale,
-        reset_history: u32::from(input.reset || !r.enabled),
+        reset_history: u32::from(input.reset || !r.enabled || crate::pager::resumed_since(&RESUME_SEEN)),
         frame_render_time: 0.0,
     };
     let raw = list.as_raw();
@@ -645,3 +645,6 @@ pub(crate) fn after_present() {
         SHOWN_EACH.store(status.frames_presented, Relaxed);
     }
 }
+
+/// Brasa: the pause count this pass last saw ([`crate::pager::resumed_since`]).
+static RESUME_SEEN: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);

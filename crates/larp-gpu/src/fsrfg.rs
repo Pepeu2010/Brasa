@@ -358,6 +358,7 @@ impl Context {
     /// Records the generation of the frame before `f`'s picture on `list`;
     /// Err: the call that failed and its code.
     pub(crate) fn generate(&self, list: &ID3D12GraphicsCommandList, f: &Frame) -> Result<(), String> {
+        let reset = f.reset || crate::pager::resumed_since(&RESUME_SEEN);
         let api = ffx::api().ok_or("no FidelityFX runtime")?;
         if ffx::device_removed() {
             return Err("the host device is removed".to_owned());
@@ -408,7 +409,7 @@ impl Context {
             jitter: f.jitter,
             vectors_scale: f.vectors_scale.map(|v| if v == 0.0 { 1.0 } else { v }),
             frame_ms: f.frame_ms,
-            reset: f.reset,
+            reset,
             near: f.planes[0],
             far: f.planes[1],
             fov: f.fov,
@@ -435,7 +436,7 @@ impl Context {
             picture: ffx::resource(f.picture, ffx::STATE_COMPUTE_READ),
             outputs,
             count: 1,
-            reset: f.reset,
+            reset,
             transfer,
             luminance,
             rect,
@@ -486,3 +487,6 @@ mod tests {
         assert!(unfit_frame(size, render, size, render, render, [1712, 720], size, size).is_some());
     }
 }
+
+/// Brasa: the pause count this pass last saw ([`crate::pager::resumed_since`]).
+static RESUME_SEEN: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);

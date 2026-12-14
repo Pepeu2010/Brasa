@@ -618,7 +618,7 @@ pub(crate) fn dispatch(
         output: output.as_raw(),
         jitter,
         exposure: 1.0,
-        reset_history: u32::from(d.reset || !s.evaluated),
+        reset_history: u32::from(d.reset || !s.evaluated || crate::pager::resumed_since(&RESUME_SEEN)),
         input: d.render,
         color_base: [0, 0],
         velocity_base: [0, 0],
@@ -684,3 +684,6 @@ mod tests {
         assert_eq!(init_flags(FFX_DEPTH_INVERTED, true), LDR_INPUT_COLOR | INVERTED_DEPTH | EXPOSURE_SCALE_TEXTURE);
     }
 }
+
+/// Brasa: the pause count this pass last saw ([`crate::pager::resumed_since`]).
+static RESUME_SEEN: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
