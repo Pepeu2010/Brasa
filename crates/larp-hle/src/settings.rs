@@ -595,7 +595,9 @@ static GOVERNOR_PROBING: Mutex<(u8, u8, u8, Option<usize>)> = Mutex::new((0, u8:
 /// first and keeps the near ones, so the governor leaves the textures to it.
 const GOVERNOR_STEPS: [(Option<&str>, u32); 3] = [(None, 0), (Some("0.75"), 0), (Some("0.5"), 0)];
 /// The lowest step out of a scene, and the step a scene starts at with the card near its budget.
-const GOVERNOR_GAME_MOST: usize = 2;
+/// Brasa: 0.75 out of a scene: at 0.5 a car on the road showed up right in front of the player
+/// (RX 7600, 14/12, the step held the whole drive); 0.5 is left to the scenes.
+const GOVERNOR_GAME_MOST: usize = 1;
 const GOVERNOR_SCENE_START: usize = 2;
 /// In a scene, the card counts as near its budget this far under it (a scene loads its set in a
 /// few seconds; the 13/12 test 53 reached 7.56 GB on a 7.02 GB budget in a 33 s cutscene, at
@@ -1416,15 +1418,16 @@ mod tests {
         assert_eq!(governor_next(0, &mut hot, &mut calm, true, false, false, GOVERNOR_PROBE), 1);
         assert_eq!(governor_next(1, &mut hot, &mut calm, false, false, false, GOVERNOR_PROBE), 1, "between: hold");
         for _ in 0..GOVERNOR_HOT * 3 {
-            let s = governor_next(2, &mut hot, &mut calm, true, false, false, GOVERNOR_PROBE);
-            assert_eq!(s, GOVERNOR_GAME_MOST, "never past the last step");
+            let s = governor_next(1, &mut hot, &mut calm, true, false, false, GOVERNOR_PROBE);
+            assert_eq!(s, GOVERNOR_GAME_MOST, "out of a scene never past the game's last step");
         }
-        let mut step = 2;
+        assert_eq!(GOVERNOR_STEPS[GOVERNOR_GAME_MOST].0, Some("0.75"), "the road keeps its cars in sight");
+        let mut step = 1;
         for _ in 0..GOVERNOR_CALM - 1 {
             step = governor_next(step, &mut hot, &mut calm, false, true, false, GOVERNOR_PROBE);
         }
-        assert_eq!(step, 2);
-        assert_eq!(governor_next(step, &mut hot, &mut calm, false, true, false, GOVERNOR_PROBE), 1);
+        assert_eq!(step, 1);
+        assert_eq!(governor_next(step, &mut hot, &mut calm, false, true, false, GOVERNOR_PROBE), 0);
         assert_eq!(GOVERNOR_STEPS[0], (None, 0), "step 0 is the player's own");
         assert!(GOVERNOR_STEPS.iter().all(|&(_, levels)| levels == 0), "the textures are the streaming valve's");
         // In a scene: a step a report near the budget, to the last, never back up.
@@ -1437,10 +1440,11 @@ mod tests {
         // Brasa: without the room above, a step back after GOVERNOR_PROBE reports not near.
         let (mut hot, mut calm) = (0, 0);
         for _ in 0..GOVERNOR_PROBE - 1 {
-            assert_eq!(governor_next(2, &mut hot, &mut calm, false, false, false, GOVERNOR_PROBE), 2);
+            assert_eq!(governor_next(1, &mut hot, &mut calm, false, false, false, GOVERNOR_PROBE), 1);
         }
-        assert_eq!(governor_next(2, &mut hot, &mut calm, false, false, false, GOVERNOR_PROBE), 1);
-        assert_eq!(governor_next(1, &mut hot, &mut calm, false, false, false, GOVERNOR_PROBE << 1), 1, "a doubled wait holds");
+        assert_eq!(governor_next(1, &mut hot, &mut calm, false, false, false, GOVERNOR_PROBE), 0);
+        // The scene over: back to the game's last step at once.
+        assert_eq!(governor_next(2, &mut hot, &mut calm, false, false, false, GOVERNOR_PROBE), GOVERNOR_GAME_MOST);
     }
 
     #[test]
