@@ -72,6 +72,16 @@ impl Fields {
     }
 }
 
+/// The title's LOD bias (word 11) plus its secondary one (word 12), where it puts its
+/// upscaler's bias (-1.58 at two thirds): left out, every texture under FSR was sampled at the
+/// render size and small things blurred (a coffee pot, RX 7600). From larp-amd 4.7 / SousaTrashBin
+/// 6827d49. The second holds -2 to 1.9375 as the hardware's field; no number is no bias.
+fn level_bias(first: f32, second: f32) -> f32 {
+    let number = |v: f32| if v.is_finite() { v } else { 0.0 };
+    (number(first) + number(second).clamp(-2.0, 31.0 / 16.0))
+        .clamp(D3D12_MIP_LOD_BIAS_MIN, D3D12_MIP_LOD_BIAS_MAX)
+}
+
 /// The console's sampler description (27 words): flags, magnification,
 /// minification, mip and depth filters, filter mode, three address modes,
 /// minimum and maximum LOD, LOD bias, secondary bias, anisotropy, its bias
@@ -86,7 +96,7 @@ pub(crate) fn console(words: &[u32; 27]) -> D3D12_SAMPLER_DESC {
         address: [words[6], words[7], words[8]],
         min_lod: f(9),
         max_lod: f(10),
-        bias: f(11),
+        bias: level_bias(f(11), f(12)),
         anisotropy: words[13],
         compare: words[16],
         border: [f(17), f(18), f(19), f(20)],
@@ -106,8 +116,15 @@ mod tests {
             words[1..=3].copy_from_slice(&filters);
             for bias in [-1.5f32, -0.0, 0.5] {
                 words[11] = bias.to_bits();
-                assert_eq!(console(&words).MipLODBias.to_bits(), words[11]);
+                assert_eq!(console(&words).MipLODBias, bias, "-0 comes out +0, the same bias");
             }
         }
+        words[11] = 0.5f32.to_bits();
+        words[12] = (-1.58f32).to_bits();
+        assert!((console(&words).MipLODBias + 1.08).abs() < 1e-6, "the upscaler's bias is added");
+        words[12] = (-5.0f32).to_bits();
+        assert_eq!(console(&words).MipLODBias, -1.5, "the second stops at -2");
+        words[12] = f32::NAN.to_bits();
+        assert_eq!(console(&words).MipLODBias, 0.5);
     }
 }
