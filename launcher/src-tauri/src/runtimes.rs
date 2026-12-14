@@ -78,7 +78,7 @@ const PACKAGES: &[Package] = &[
     Package {
         id: "sdl",
         title: "SDL3 3.4.20",
-        detail: "Window and controller support.",
+        detail: "Janela e suporte a controles.",
         folder: "",
         source: Source::Archive {
             url: "https://github.com/libsdl-org/SDL/releases/download/release-3.4.20/SDL3-3.4.20-win32-x64.zip",
@@ -100,7 +100,7 @@ const PACKAGES: &[Package] = &[
     Package {
         id: "dlss",
         title: "NVIDIA DLSS 310.9.16",
-        detail: "DLSS upscaling for GeForce RTX.",
+        detail: "Upscaler DLSS para GeForce RTX.",
         folder: "dlss",
         source: Source::Files {
             base: "https://github.com/NVIDIA/DLSS/raw/9981c6350dc58c0ce21f024fd65e31e851c31689/lib/Windows_x86_64/rel",
@@ -114,7 +114,7 @@ const PACKAGES: &[Package] = &[
     Package {
         id: "dlss-rr",
         title: "NVIDIA DLSS Ray Reconstruction 310.9.16",
-        detail: "DLSS Ray Reconstruction denoiser (nvngx_dlssd.dll) for GeForce RTX.",
+        detail: "Redutor de ruído DLSS Ray Reconstruction (nvngx_dlssd.dll) para GeForce RTX.",
         folder: "dlss",
         source: Source::Files {
             base: "https://github.com/NVIDIA/DLSS/raw/9981c6350dc58c0ce21f024fd65e31e851c31689/lib/Windows_x86_64/rel",
@@ -128,7 +128,7 @@ const PACKAGES: &[Package] = &[
     Package {
         id: "dlss-int8",
         title: "DLSS INT8 Accelerator 0.4.3-bugfix2",
-        detail: "Hardware INT8 Tensor Core acceleration for DLSS SR & Ray Reconstruction on GeForce RTX 20/30 (sdli1995/dlssg_for_sm86).",
+        detail: "Aceleração INT8 nos Tensor Cores para DLSS e Ray Reconstruction em GeForce RTX 20/30 (sdli1995/dlssg_for_sm86).",
         folder: "dlss-int8",
         source: Source::Archive {
             url: "https://github.com/sdli1995/dlssg_for_sm86/releases/download/0.4.3-bugfix2/dlssg-release-0.4.3-bugfix2-x64.zip",
@@ -186,7 +186,7 @@ const PACKAGES: &[Package] = &[
     Package {
         id: "fsr",
         title: "AMD FidelityFX 2.4.0",
-        detail: "FSR upscaling and universal 2× frame generation for any Direct3D 12 GPU.",
+        detail: "Upscaler FSR e geração de quadros 2× para qualquer placa Direct3D 12.",
         folder: "fsr",
         source: Source::Files {
             base: "https://github.com/GPUOpen-LibrariesAndSDKs/FidelityFX-SDK/raw/7539ae8b6568ad29ed78a753404351daf3b5cca7/Kits/FidelityFX/signedbin",
@@ -212,7 +212,7 @@ const PACKAGES: &[Package] = &[
     Package {
         id: "xess",
         title: "Intel XeSS 3.0.2",
-        detail: "XeSS Super Resolution and Frame Generation + XeLL (2× on NVIDIA/AMD, 2×–4× on Intel Arc).",
+        detail: "XeSS (upscaler e geração de quadros) + XeLL (2× em NVIDIA/AMD, 2×–4× em Intel Arc).",
         folder: "xess",
         source: Source::Archive {
             url: "https://github.com/intel/xess/releases/download/v3.0.2/XeSS_SDK_3.0.2.zip",
@@ -244,7 +244,7 @@ const PACKAGES: &[Package] = &[
     Package {
         id: "streamline",
         title: "NVIDIA Streamline 2.14.16",
-        detail: "Native DLSS frame generation and Reflex (RTX 40/50 native; RTX 20/30 with MFG-Unlocker).",
+        detail: "Geração de quadros DLSS e Reflex (RTX 40/50; RTX 20/30 com MFG-Unlocker).",
         folder: "streamline",
         source: Source::Archive {
             url: "https://github.com/NVIDIA-RTX/Streamline/releases/download/v2.14.16/streamline-sdk-v2.14.16.zip",
@@ -343,7 +343,7 @@ fn hash(source: impl Read) -> Result<String> {
     let mut hash = Sha256::new();
     std::io::copy(&mut source.take(MAX_DOWNLOAD + 1), &mut hash).and_then(|bytes| {
         if bytes > MAX_DOWNLOAD {
-            Err(std::io::Error::other("File exceeds the download limit"))
+            Err(std::io::Error::other("O arquivo passa do limite de download"))
         } else {
             Ok(bytes)
         }
@@ -354,7 +354,7 @@ fn hash(source: impl Read) -> Result<String> {
 fn verify(actual: &str, expected: &str, file: &str) -> Result<()> {
     ensure!(
         actual.eq_ignore_ascii_case(expected),
-        "SHA-256 mismatch for {file}. Expected {expected}, received {actual}"
+        "SHA-256 não confere em {file}. Esperado {expected}, veio {actual}"
     );
     Ok(())
 }
@@ -431,7 +431,7 @@ fn download(
     let total = response.content_length();
     ensure!(
         total.is_none_or(|bytes| bytes <= MAX_DOWNLOAD),
-        "{name} exceeds the download size limit"
+        "{name} passa do limite de download"
     );
     let mut file = NamedTempFile::new_in(dir)?;
     let mut buffer = vec![0u8; 128 * 1024];
@@ -446,7 +446,7 @@ fn download(
         bytes += read as u64;
         ensure!(
             bytes <= MAX_DOWNLOAD,
-            "{name} exceeds the download size limit"
+            "{name} passa do limite de download"
         );
         file.write_all(&buffer[..read])?;
         if last.elapsed() >= Duration::from_millis(100) {
@@ -465,7 +465,7 @@ fn stage(mut source: impl Read, parent: &Path, member: &Member) -> Result<NamedT
     let bytes = std::io::copy(&mut source.by_ref().take(MAX_MEMBER + 1), &mut output)?;
     ensure!(
         bytes <= MAX_MEMBER,
-        "{} exceeds the file size limit",
+        "{} passa do limite de tamanho",
         member.name
     );
     output.seek(SeekFrom::Start(0))?;
@@ -536,7 +536,7 @@ fn install_one(
                 url,
                 "Downloading official archive",
             )?;
-            progress(app, package, "Verifying archive files", 0, None);
+            progress(app, package, "Conferindo os arquivos", 0, None);
             extract(file, &dir, package.members, pin)?
         }
         Source::Files { base } => {
@@ -557,7 +557,7 @@ fn install_one(
             staged
         }
     };
-    progress(app, package, "Installing verified files", 0, None);
+    progress(app, package, "Instalando os arquivos conferidos", 0, None);
     commit(&dir, staged)
 }
 
@@ -592,7 +592,7 @@ pub fn install(app: &AppHandle, root: &Path, id: Option<&str>) -> Result<()> {
 pub fn import(app: &AppHandle, root: &Path, id: &str, files: &[PathBuf]) -> Result<()> {
     let package = lookup(id)?;
     let dir = root.join(package.folder);
-    ensure!(!files.is_empty(), "Choose at least one runtime file");
+    ensure!(!files.is_empty(), "Escolha pelo menos um arquivo");
     fs::create_dir_all(&dir)?;
     let mut staged = Vec::new();
     for file in files {
@@ -614,14 +614,14 @@ pub fn import(app: &AppHandle, root: &Path, id: &str, files: &[PathBuf]) -> Resu
             staged.extend(
                 extract(source, &dir, package.members, pin).with_context(|| {
                     format!(
-                        "{} is not a verified file or archive for {}",
+                        "{} não é um arquivo conferido de {}",
                         display, package.title
                     )
                 })?,
             );
         } else {
             bail!(
-                "SHA-256 mismatch: {display} does not match a file for {}",
+                "SHA-256 não confere: {display} não é um arquivo de {}",
                 package.title
             );
         }

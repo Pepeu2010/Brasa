@@ -3,7 +3,7 @@
 #   .brasa\package.ps1 -Version 1.3.28 -VodkaBase 0.5.2 -Runtimes <folder> -Out <folder>
 #
 # -Runtimes: a folder holding the files that do not come from this repository: D3D12\ (Agility SDK
-# 1.621.0), fsr\ (FidelityFX SDK 2.4.0) and licencas\ (the previous release's package works).
+# 1.621.0), fsr\ (FidelityFX SDK 2.4.0), xess\ (Intel XeSS 2, its LICENSE.txt inside) and licencas\ (the previous release's package works).
 # Needs target\release\vodka.exe, target\shader-replace-amd-wide\ and
 # launcher\src-tauri\target\release\brasa-launcher.exe (the release builds).
 #
@@ -71,12 +71,17 @@ $missing = $expected | Where-Object { $built -notcontains $_ }
 if ($missing) { throw "Shaders AMD faltando no build: $($missing -join ', ')" }
 
 # The runtimes and licences (not in this repository).
-foreach ($dir in 'D3D12', 'fsr', 'licencas') {
+foreach ($dir in 'D3D12', 'fsr', 'xess', 'licencas') {
     $from = Join-Path $Runtimes $dir
     if (-not (Test-Path $from)) { throw "Falta $from." }
     New-Item -ItemType Directory (Join-Path $pkg $dir) | Out-Null
     Copy-Item (Join-Path $from '*') (Join-Path $pkg $dir) -Recurse
 }
+# SDL3.dll (zlib, its licence in licencas\SDL3-LICENSE.txt) beside vodka.exe: without it the engine sees
+# pads through XInput only, no DualShock 4 or DualSense.
+$sdl = Join-Path $Runtimes 'SDL3.dll'
+if (-not (Test-Path $sdl)) { throw "Falta $sdl." }
+Copy-Item $sdl $pkg
 # the Kerosene mod menu (MIT), which the launcher's "Kerosene" option puts beside
 # vodka.exe (launcher process.rs sync_kerosene); its licences go with the others.
 $kerosene = Get-ChildItem (Join-Path $root 'third-party') -Directory -Filter 'kerosene-*' | Sort-Object Name | Select-Object -Last 1

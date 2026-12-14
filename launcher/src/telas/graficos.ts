@@ -94,7 +94,7 @@ export function graficos(): string {
     let body = defs.map(settingRow).join('')
     if (title === 'Imagem') body = (def('resolution') ? settingRow(def('resolution')!) : '') + body
     if (title === 'Ray tracing') {
-      body = row('Ray tracing leve', 'Os raios continuam, mas contra um ponto a 10 mil km: nenhum acerta. O jogo mantém a iluminação e os reflexos de tela e libera de 600 a 960 MB de VRAM. Experimental na AMD: se a tela congelar, desligue.', toggle('launch.rtOff', s.config.launch.rtOff)) + body
+      body = row('Ray tracing leve', 'Libera de 600 a 960 MB de VRAM, mas a iluminação perde os raios: luzes com manchas e granulado, rostos com sombras erradas (testado numa RX 7600). Deixe desligado; use só se a VRAM estourar e travar o jogo.', toggle('launch.rtOff', s.config.launch.rtOff)) + body
     }
     return card(title, body)
   })

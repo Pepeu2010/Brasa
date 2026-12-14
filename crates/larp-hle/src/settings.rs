@@ -714,6 +714,10 @@ fn governor_tick() {
                 }
                 *was_paused = now;
             }
+            // Brasa: no step while paused: the menu's and the map's loads leave with them.
+            if now != 0 {
+                return;
+            }
         }
         let next = next.unwrap_or_else(|| governor_next(*step, hot, calm, near, room, scene, GOVERNOR_PROBE << *backoff));
         if next == *step {

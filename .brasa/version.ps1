@@ -1,4 +1,4 @@
-# sets the Brasa version and the VODKA base in every file that carries them.
+# sets the Brasa version in every file that carries it (the VODKA base is only printed).
 # The Brasa version always ends in .28 (the title's "28" never changes): 1.3.28, 1.4.28, ...
 #   .brasa\version.ps1 -Version 1.4.28 -VodkaBase 0.5.3
 #   .brasa\version.ps1 -Next -VodkaBase 0.5.3      (the current minor + 1, patch 28)
@@ -44,22 +44,15 @@ Write-Text $lock $t
 $conf = Join-Path $root 'launcher\src-tauri\tauri.conf.json'
 $t = Read-Text $conf
 $t = [regex]::Replace($t, '("version"\s*:\s*")[^"]+(")', "`${1}$Version`${2}", 1)
-$t = [regex]::Replace($t, 'Brasa \d+\.\d+\.\d+ \(base VODKA \d+\.\d+\.\d+\)', "Brasa $Version (base VODKA $VodkaBase)")
+$t = [regex]::Replace($t, '"title": "Brasa [^"]*"', "`"title`": `"Brasa $Version`"")
 Write-Text $conf $t
-
-# launcher/src/main.ts (the VODKA base; the rail reads the version at run time)
-$main = Join-Path $root 'launcher\src\main.ts'
-$t = Read-Text $main
-$t = [regex]::Replace($t, "const VODKA_BASE = '[^']+'", "const VODKA_BASE = '$VodkaBase'")
-Write-Text $main $t
 
 # Every file must now carry it.
 $checks = @(
     @($packageJson, "`"version`": `"$Version`""),
     @($cargo, "version = `"$Version`""),
     @($lock, "version = `"$Version`""),
-    @($conf, "Brasa $Version (base VODKA $VodkaBase)"),
-    @($main, "const VODKA_BASE = '$VodkaBase'")
+    @($conf, "`"title`": `"Brasa $Version`"")
 )
 foreach ($c in $checks) {
     if (-not (Read-Text $c[0]).Contains($c[1])) { throw "Nao consegui gravar '$($c[1])' em $($c[0])." }

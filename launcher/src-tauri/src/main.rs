@@ -201,7 +201,7 @@ fn start_process(
     let _operation = state
         .operations
         .try_lock()
-        .map_err(|_| "Runtime installation is in progress".to_owned())?;
+        .map_err(|_| "Uma instalação de runtime está em andamento".to_owned())?;
     let _settings = state.settings_io.lock().unwrap();
     reply(state.runner.start(app, &state.base, config, kind, changes, lang.as_deref()))
 }
@@ -272,10 +272,10 @@ fn runtime_operation(
     let _operation = state
         .operations
         .try_lock()
-        .map_err(|_| anyhow::anyhow!("An installation is already in progress"))?;
+        .map_err(|_| anyhow::anyhow!("Já há uma instalação em andamento"))?;
     ensure!(
         !state.runner.busy(),
-        "Stop the current LARP operation before installing runtimes"
+        "Pare o jogo ou a preparação antes de instalar runtimes"
     );
     let root = process::runtime_dir(exe)?;
     action(&root)?;
@@ -357,7 +357,7 @@ async fn install_update(
             let _operation = state
                 .operations
                 .try_lock()
-                .map_err(|_| anyhow::anyhow!("Another installation or update is already in progress"))?;
+                .map_err(|_| anyhow::anyhow!("Já há outra instalação ou atualização em andamento"))?;
             ensure!(
                 !state.runner.busy(),
                 "Stop VODKA before installing an update"
@@ -451,7 +451,7 @@ fn open_folder(state: State<'_, Launcher>, path: PathBuf) -> Reply<()> {
         if path == state.base.join(saves::LIBRARY) {
             fs::create_dir_all(&path).context("Creating the save library")?;
         }
-        ensure!(path.is_dir(), "{} does not exist", path.display());
+        ensure!(path.is_dir(), "{} não existe", path.display());
         let explorer = std::env::var_os("WINDIR")
             .map(PathBuf::from)
             .context("The Windows folder could not be located")?
@@ -476,7 +476,7 @@ fn open_link(name: String) -> Reply<()> {
         process::command(explorer)
             .arg(url)
             .spawn()
-            .context("Opening the link in your browser")?;
+            .context("Abrindo o link no navegador")?;
         Ok(())
     })())
 }
@@ -493,7 +493,7 @@ fn open_logs(state: State<'_, Launcher>) -> Reply<()> {
         process::command(explorer)
             .arg(logs)
             .spawn()
-            .context("Opening the logs folder")?;
+            .context("Abrindo a pasta de logs")?;
         Ok(())
     })())
 }
@@ -521,7 +521,7 @@ fn open_crash_report(state: State<'_, Launcher>) -> Reply<()> {
                 command.arg(&dir);
             }
         }
-        command.spawn().context("Opening the crash reports folder")?;
+        command.spawn().context("Abrindo a pasta de relatórios de travamento")?;
         Ok(())
     })())
 }

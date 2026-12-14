@@ -59,11 +59,11 @@ function progress(): string {
   if (p.pipelinesTotal) {
     phase = 'Montando os pipelines do jogo'
     value = pct(p.pipelines ?? 0, p.pipelinesTotal)
-    detail = `${(p.pipelines ?? 0).toLocaleString('pt-BR')} de ${p.pipelinesTotal.toLocaleString('pt-BR')} · ${rate(p.pipelines ?? 0, p.pipelinesTotal)}`
+    detail = [`${(p.pipelines ?? 0).toLocaleString('pt-BR')} de ${p.pipelinesTotal.toLocaleString('pt-BR')}`, rate(p.pipelines ?? 0, p.pipelinesTotal)].filter(Boolean).join(' · ')
   } else if (p.total) {
     phase = 'Traduzindo os shaders'
     value = pct(p.done ?? 0, p.total)
-    detail = `${(p.done ?? 0).toLocaleString('pt-BR')} de ${p.total.toLocaleString('pt-BR')} · ${rate(p.done ?? 0, p.total)}`
+    detail = [`${(p.done ?? 0).toLocaleString('pt-BR')} de ${p.total.toLocaleString('pt-BR')}`, rate(p.done ?? 0, p.total)].filter(Boolean).join(' · ')
   } else if (p.scanTotal) {
     phase = 'Procurando os shaders nos arquivos do jogo'
     value = pct(p.scanned ?? 0, p.scanTotal)
@@ -76,7 +76,8 @@ function progress(): string {
 
 export function shaders(): string {
   const busy = running()
-  const status = s.prepared === undefined ? '' : s.prepared ? pill('prontos', 'ok') : pill('falta preparar', 'warn')
+  const preparing = s.process?.active && s.process.kind === 'shaders'
+  const status = preparing ? pill('preparando', 'warn') : s.prepared === undefined ? '' : s.prepared ? pill('prontos', 'ok') : pill('falta preparar', 'warn')
   return `<h1>Shaders ${status}</h1>
     <p class="lead">Antes da primeira partida o Brasa traduz os shaders do jogo para a sua placa e monta ~112 mil pipelines. Feito uma vez, só volta depois de uma atualização do motor ou do driver de vídeo.</p>
     ${progress()}

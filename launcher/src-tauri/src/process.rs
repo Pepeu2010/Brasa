@@ -28,9 +28,9 @@ pub enum Kind {
 impl Kind {
     fn label(self) -> &'static str {
         match self {
-            Self::Play => "Play",
-            Self::Shaders => "Prepare Shaders",
-            Self::Profile => "NVIDIA Shader Profile",
+            Self::Play => "Jogo",
+            Self::Shaders => "Preparação dos shaders",
+            Self::Profile => "Perfil de shaders NVIDIA",
         }
     }
 }
@@ -1294,7 +1294,7 @@ impl Runner {
         };
         drop(active);
         let runner = self.clone();
-        output.message(format!("Starting {}", kind.label()));
+        output.message(format!("Começando: {}", kind.label()));
         let started = Instant::now();
         thread::spawn(move || {
             output.note(format!(
@@ -1314,23 +1314,23 @@ impl Runner {
             let code = result.as_ref().ok().and_then(|report| report.exit.code());
             let message = if active.cancelled {
                 if kind == Kind::Play {
-                    "Game stopped".into()
+                    "Jogo fechado".into()
                 } else {
-                    "Operation canceled".into()
+                    "Cancelado".into()
                 }
             } else {
                 match result {
                     Ok(report) if report.exit.success() && report.compatibility_mode => {
-                        "Shader translation finished in compatibility mode".into()
+                        "Tradução dos shaders terminou no modo de compatibilidade".into()
                     }
-                    Ok(report) if report.exit.success() => format!("{} finished", kind.label()),
+                    Ok(report) if report.exit.success() => format!("{}: pronto", kind.label()),
                     Ok(report) if kind == Kind::Profile && report.exit.code() == Some(3) => {
-                        "NVIDIA shader profile needs no changes".into()
+                        "O perfil de shaders NVIDIA já está certo".into()
                     }
                     Ok(report) => {
                         output.status.failed = true;
                         if kind == Kind::Profile && report.exit.code() == Some(2) {
-                            "NVIDIA shader profile requires administrator rights".into()
+                            "O perfil de shaders NVIDIA precisa de permissão de administrador".into()
                         } else {
                             diagnose_exit(kind, &report, &root, &config.paths.data_dir)
                         }
@@ -1624,14 +1624,14 @@ fn diagnose_panic(kind: Kind, code: Option<i32>, panic: &str) -> String {
         at.push('…');
     }
     format!(
-        "{} stopped on an internal VODKA error{code}: {at}. Update VODKA to the latest version; if it still happens, report it on GitHub with your logs (Console → Open Logs Folder).",
+        "{} parou num erro interno do motor{code}: {at}. Atualize o Brasa; se continuar, mande o relatório pela Ajuda › Log e travamentos.",
         kind.label()
     )
 }
 
 fn diagnose_exit_code(kind: Kind, code: Option<i32>, crash_tail: &str) -> String {
     let Some(raw) = code else {
-        return format!("{} ended unexpectedly", kind.label());
+        return format!("{} fechou de repente", kind.label());
     };
     let hex = raw as u32;
     let lower = crash_tail.to_ascii_lowercase();
@@ -1639,58 +1639,58 @@ fn diagnose_exit_code(kind: Kind, code: Option<i32>, crash_tail: &str) -> String
         || lower.contains("paging file is too small")
         || lower.contains("llvm error: out of memory")
     {
-        return "Windows ran out of virtual memory / pagefile (os error 1455): Your Windows commit limit was exhausted. Set Windows pagefile to System Managed in PC Setup (with 20+ GB free on your Windows drive), close heavy background apps, and restart Windows.".into();
+        return "O Windows ficou sem memória virtual (arquivo de paginação, os error 1455). Em Ajustes do PC, conserte a memória virtual (com 20 GB ou mais livres no disco do Windows), feche programas pesados e reinicie o Windows.".into();
     }
     // a card or driver without what the engine's barriers need (D3D12 enhanced
     // barriers): older AMD cards on the legacy driver (RX 400/500, Vega).
     if lower.contains("enhanced barriers") {
-        return "Your card or its driver has no DirectX 12 enhanced barriers, which Brasa needs: update the AMD Adrenalin driver. Older cards (RX 400/500, Vega) may not have them on their driver yet; Brasa RDNA (Versions) is the version for them, in test.".into();
+        return "A placa ou o driver não tem as barreiras avançadas do DirectX 12, que o Brasa precisa: atualize o driver AMD Adrenalin. Placas antigas (RX 400/500, Vega) podem ainda não ter isso no driver.".into();
     }
     match hex {
         0xC000_0005 if kind == Kind::Shaders => {
-            "Shader preparation crashed (0xC0000005). Click Prepare Shaders again: finished shaders are kept, so it continues where it stopped. If it keeps crashing, update your GPU driver, set your Windows pagefile to System Managed, and close other heavy apps.".into()
+            "A preparação dos shaders travou (0xC0000005). Clique em Preparar shaders de novo: o que ficou pronto é guardado e ela continua de onde parou. Se travar de novo, atualize o driver da placa, conserte a memória virtual em Ajustes do PC e feche programas pesados.".into()
         }
         0xC000_0005 => {
             if lower.contains("+0x2215c35") || lower.contains("+0x23cf683") {
-                "30-Second Hang Watchdog (0xC0000005): A game frame or shader/pipeline compile stalled for over 30s. Click Play again — compiled shaders are already saved. If it happens mid-game, close heavy background apps and check crashes.log.".into()
+                "O jogo ficou mais de 30 s parado num quadro ou montando uma pipeline (0xC0000005). Clique em Jogar de novo: o que foi montado já está salvo. Se acontecer no meio do jogo, feche programas pesados.".into()
             } else if lower.contains("amdxc64.dll") {
-                "Crash (0xC0000005 in AMD shader compiler): Update your AMD Radeon driver, delete the cache folder, and try Series S.".into()
+                "Travou no compilador de shaders da AMD (0xC0000005): atualize o driver AMD Radeon, use Limpar o cache e preparar do zero e o perfil Series S.".into()
             } else if lower.contains("nvwgf2umx.dll") || lower.contains("sl.interposer") || lower.contains("mfgunlocker") {
-                "Crash (0xC0000005 in NVIDIA / Frame Gen driver): Try turning off Built-in MFG-Unlocker or Frame Generation, and update your NVIDIA driver.".into()
+                "Travou no driver NVIDIA ou na geração de quadros (0xC0000005): desligue a geração de quadros e atualize o driver NVIDIA.".into()
             } else if lower.contains("larp-image-") {
-                "Crash (0xC0000005 inside game code): Check that your Windows pagefile is System Managed (at least 2x RAM) and verify your game .rpf files are not corrupted.".into()
+                "Travou dentro do código do jogo (0xC0000005): confira a memória virtual em Ajustes do PC (pelo menos 2x a RAM) e se os arquivos .rpf do jogo estão inteiros.".into()
             } else {
-                "Crash (0xC0000005 access violation): Try disabling Built-in MFG-Unlocker in Settings -> Upscaling, ensure Windows pagefile is System Managed, and check crashes.log in Open Logs Folder.".into()
+                "Travou (0xC0000005, acesso inválido à memória): desligue a geração de quadros, conserte a memória virtual em Ajustes do PC e veja o relatório em Ajuda › Log e travamentos.".into()
             }
         }
         0x887A_0005 | 0x887A_0006 => {
-            "GPU Driver Reset / Device Removed (0x887A0005): On NVIDIA, run Apply NVIDIA Profile in Settings -> Advanced (sets 2 GB shader heap). On 8 GB GPUs, use Series S and close browsers/overlays.".into()
+            "O driver da placa reiniciou (0x887A0005). Em placas de 8 GB use o perfil Series S e feche navegadores e sobreposições (Discord, gravação, métricas).".into()
         }
         0xC000_0409 => {
-            "Out of VRAM / Pagefile or Integrated GPU selected (0xC0000409): Set vodka.exe to High Performance GPU in Windows Graphics Settings, use Series S, and ensure Windows Virtual Memory (pagefile) is System Managed.".into()
+            "Faltou VRAM ou memória virtual, ou o jogo abriu na placa integrada (0xC0000409): nas Configurações de gráficos do Windows ponha o vodka.exe em Alto desempenho, use o perfil Series S e conserte a memória virtual em Ajustes do PC.".into()
         }
         0x8000_0003 => {
             if lower.contains("+0x3e42541") {
-                "Game Assertion (0x80000003): Missing data\\ttdb\\graphics\\ttdb_graphics.ttpf in your game folder. Re-verify your game dump.".into()
+                "O jogo parou (0x80000003): falta data\\ttdb\\graphics\\ttdb_graphics.ttpf na pasta do jogo. Confira os arquivos do jogo.".into()
             } else if lower.contains("+0x2237178") || lower.contains("+0x2237320") {
-                "Game Assertion (0x80000003): Missing or corrupted appdata0.rpf. Ensure game_scarlett_master.exe is in the same folder as your .rpf files.".into()
+                "O jogo parou (0x80000003): appdata0.rpf falta ou está corrompido. O game_scarlett_master.exe tem de estar na mesma pasta dos .rpf.".into()
             } else if lower.contains("+0x2219650") {
-                "Game Assertion (0x80000003): Series S does not support Native/DLAA upscaler mode. Set Upscaler Mode to Quality or Performance.".into()
+                "O jogo parou (0x80000003): o perfil Series S não aceita o upscaler em modo Nativo/DLAA. Ponha a Qualidade do upscaler em Qualidade ou Desempenho.".into()
             } else if lower.contains("+0x1ce6e13") || lower.contains("+0x29defb1") {
-                "Game Assertion (0x80000003): Corrupted or truncated .rpf archive in your game folder. Re-copy your game files.".into()
+                "O jogo parou (0x80000003): um arquivo .rpf da pasta do jogo está corrompido ou incompleto. Copie os arquivos do jogo de novo.".into()
             } else if lower.contains("+0x19f4f58") {
-                "Game Assertion (0x80000003): Windows ran out of memory while the game was starting (its pagefile was full). Set the Windows pagefile to System Managed in PC Setup (with 20+ GB free on that drive), close browsers and heavy apps, then click Play again. Your game files are fine.".into()
+                "O jogo parou (0x80000003): o Windows ficou sem memória enquanto o jogo abria (a memória virtual encheu). Conserte a memória virtual em Ajustes do PC (com 20 GB ou mais livres nesse disco), feche navegadores e programas pesados e clique em Jogar de novo. Os arquivos do jogo estão bons.".into()
             } else if lower.contains("+0x2215c35") || lower.contains("+0x23cf683") {
-                "30-Second Hang Watchdog (0x80000003): First-time shader/pipeline compile took over 30s. Simply click Play again — compiled shaders are already saved!".into()
+                "A primeira montagem de shaders e pipelines levou mais de 30 s (0x80000003). Clique em Jogar de novo: o que foi montado já está salvo.".into()
             } else {
-                "Game Assertion / Breakpoint (0x80000003): Check data\\7952987A\\crashes.log for the +0x offset, or verify your game files.".into()
+                "O jogo parou (0x80000003): veja o relatório em Ajuda › Log e travamentos ou confira os arquivos do jogo.".into()
             }
         }
         0xE06D_7363 => diagnose_cpp_exception(kind, crash_tail),
         78 => {
-            "Unsupported GPU (exit 78): Your GPU does not support DirectX 12 Hardware Ray Tracing (DXR), which GTA VI requires (RTX 20-series / RX 6000-series or newer).".into()
+            "Placa não suportada (78): ela não tem ray tracing por hardware do DirectX 12 (DXR), que o jogo exige (RTX 20 / RX 6000 ou mais nova).".into()
         }
-        _ => format!("{} ended with exit code {raw} ({hex:#010x})", kind.label()),
+        _ => format!("{} fechou com o código {raw} ({hex:#010x})", kind.label()),
     }
 }
 
@@ -1710,26 +1710,26 @@ fn diagnose_cpp_exception(kind: Kind, crash_tail: &str) -> String {
         .map(str::trim)
         .find(|l| !l.is_empty());
     let mut message = format!(
-        "{} stopped on an error the game or a graphics component did not handle (0xE06D7363)",
+        "{} parou num erro que o jogo ou um componente gráfico não tratou (0xE06D7363)",
         kind.label()
     );
     if let Some(said) = said {
         let said: String = said.chars().take(140).collect();
-        message.push_str(&format!(": the game said \"{said}\""));
+        message.push_str(&format!(": o jogo disse \"{said}\""));
     } else if let Some(thrown) = thrown {
         message.push_str(&format!(" ({thrown})"));
     }
     message.push_str(". ");
     let hint = if lower.contains("887a0005") || lower.contains("887a0006") || lower.contains("887a0007") {
-        "The GPU driver reset: run Apply NVIDIA Profile in Settings -> Advanced, use Series S on 8 GB cards, and close browsers and overlays."
+        "O driver da placa reiniciou: use o perfil Series S em placas de 8 GB e feche navegadores e sobreposições."
     } else if lower.contains("d3d12 xdxr error") || lower.contains("887e0003") {
-        "D3D12 / Agility SDK initialization failed: open Runtimes -> verify Direct3D 12 Agility SDK, set vodka.exe to High Performance NVIDIA GPU in Windows Graphics Settings, and close overlays (RivaTuner/MSI Afterburner)."
+        "O Direct3D 12 (Agility SDK) não iniciou: em Ajustes do PC › Runtimes reinstale o Direct3D 12, ponha o vodka.exe em Alto desempenho nas Configurações de gráficos do Windows e feche sobreposições (RivaTuner, MSI Afterburner)."
     } else if lower.contains("8007000e") || lower.contains("bad_alloc") || lower.contains("out of memory") {
-        "Windows ran out of memory: set your pagefile to System Managed and close other heavy apps."
+        "O Windows ficou sem memória: conserte a memória virtual em Ajustes do PC e feche programas pesados."
     } else if lower.contains("sl.") || lower.contains("mfgunlocker") || lower.contains("nvngx") {
-        "It came from DLSS / Frame Generation: turn off Built-in MFG-Unlocker or Frame Generation and update your NVIDIA driver."
+        "Veio do DLSS ou da geração de quadros: desligue a geração de quadros e atualize o driver NVIDIA."
     } else {
-        "Update your GPU driver, try with Frame Generation and Built-in MFG-Unlocker off, and click Play again. If it keeps happening, report it on GitHub with your logs (Console -> Open Logs Folder)."
+        "Atualize o driver da placa, tente com a geração de quadros desligada e clique em Jogar de novo. Se continuar, mande o relatório pela Ajuda › Log e travamentos."
     };
     message.push_str(hint);
     message
@@ -1777,14 +1777,14 @@ mod tests {
         assert!(message.contains("0xE06D7363"), "{message}");
         assert!(message.contains("D3D12 XDXR Error:"), "{message}");
         let message = diagnose_exit_code(Kind::Play, Some(0xE06D_7363_u32 as i32), "");
-        assert!(message.contains("Update your GPU driver"), "{message}");
+        assert!(message.contains("Atualize o driver da placa"), "{message}");
         assert!(!message.contains("exit code"), "{message}");
     }
 
     #[test]
     fn shader_prepare_crashes_get_their_own_advice() {
         let message = diagnose_exit_code(Kind::Shaders, Some(0xC000_0005_u32 as i32), "");
-        assert!(message.contains("Prepare Shaders again"), "{message}");
+        assert!(message.contains("Preparar shaders de novo"), "{message}");
         assert!(!message.contains("MFG"), "{message}");
     }
 
@@ -1795,7 +1795,7 @@ mod tests {
             Some(101),
             "panicked at crates\\larp-shader\\src\\emit\\bitcode\\opt.rs:4211:27:",
         );
-        assert!(text.contains("internal VODKA error (0x00000065)"));
+        assert!(text.contains("erro interno do motor (0x00000065)"));
         assert!(text.contains("opt.rs:4211"));
         assert!(!text.contains("VRAM"));
     }

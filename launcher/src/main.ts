@@ -17,8 +17,6 @@ import { shaders } from './telas/shaders'
 import type { Paths, Tier } from './types'
 import { button, esc, FLAME } from './ui'
 
-/** A versão da VODKA em que o motor se baseia (.brasa/version.ps1 grava aqui). */
-const VODKA_BASE = '0.7.0'
 
 const NAV: [Screen, string, string][] = [
   ['inicio', 'Início', 'M4 11 12 4l8 7v9h-5v-6H9v6H4z'],
@@ -85,7 +83,6 @@ function draw(): void {
     document.querySelector('#status')!.innerHTML = `<span class="dot ${s.process?.active ? 'live' : s.ready ? 'ok' : 'warn'}"></span>${esc(statusText())}`
     document.querySelector('#nav')!.innerHTML = NAV.map(([id, label, d]) =>
       `<button type="button" class="${s.screen === id ? 'on' : ''}" data-act="go" data-arg="${id}">${icon(d)}<span>${label}</span></button>`).join('')
-      + `<div class="side-foot">base VODKA ${VODKA_BASE}<br>GPL-3.0</div>`
     const content = document.querySelector<HTMLElement>('#content')!
     if (!s.boot) {
       content.innerHTML = '<p class="muted">Abrindo…</p>'

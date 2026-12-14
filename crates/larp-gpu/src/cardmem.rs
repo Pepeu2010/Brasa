@@ -398,6 +398,9 @@ pub(crate) fn pressure_second() {
     let auto = AUTO_DROP.load(Relaxed) as u32;
     let mut p = PRESSURE.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
     let player = (TEXTURE_DROP.load(Relaxed) as u32).min(MOST_TEXTURE_DROP);
+    if crate::pager::title_paused() {
+        return;
+    }
     let Some(next) = pressure_step(&mut p, f, auto, player, large) else { return };
     // no level back while the system is moving the game's memory to the
     // PC's (`LARP_SHARED_GUARD`, [`shared_rising`]): the textures given back would push more out.
@@ -814,6 +817,9 @@ pub(crate) fn pressure_tick(frame: u64) {
         summary(p.level, used, budget, refused);
         crate::rt::memory_line();
         crate::copyheaps::report();
+    }
+    if crate::pager::title_paused() {
+        return;
     }
     let stepped = p.step(Sample { refused, pool_milli, card_over, card_past, card_near });
     shrink_step(p.level, card_over, card_past, card_near);

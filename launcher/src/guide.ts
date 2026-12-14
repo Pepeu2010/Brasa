@@ -37,7 +37,8 @@ export function renderFixes(): string {
       'Launcher novo, escrito do zero: Início com o botão Jogar, Gráficos em grupos e em português, Controles, Saves, PC e Ajuda.',
       'A tela Shaders mostra a RAM livre e quantos núcleos a preparação vai usar, e quanto fechar para ela ir mais rápido.',
       'Durante a preparação: pipelines por minuto e o tempo que falta.',
-      'Ray tracing leve: o jogo mantém a iluminação e os reflexos de tela e libera de 600 a 960 MB de VRAM.',
+      'Ray tracing leve: libera de 600 a 960 MB de VRAM, mas deixa manchas e granulado nas luzes. Fica desligado.',
+      'Pausar não rebaixa mais as texturas: o ajuste de detalhe e a afinação de texturas param durante o menu de pausa.',
     ])}
     ${card('Novo no Brasa 1.0.0', [
       'MVFG, o gerador de quadros feito a partir dos vetores de movimento do jogo, de 2× até 6× em qualquer placa (frame_generator = mvfg).',

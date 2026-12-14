@@ -71,7 +71,7 @@ function quickCard(): string {
     row('Qualidade do upscaler', 'Quanto menor, mais rápido e menos nítido.', select('game.upscaler_mode', setting('upscaler_mode'), choicesOf('upscaler_mode'))),
     row('Geração de quadros', 'Quadros extras entre os reais. Bom a partir de 30 fps reais.', select('game.frame_generation', setting('frame_generation'), choicesOf('frame_generation'))),
     row('Gerador de quadros', 'MVFG funciona em qualquer placa, até 6×.', select('game.frame_generator', setting('frame_generator'), choicesOf('frame_generator'))),
-    row('Ray tracing leve', 'O jogo continua com iluminação e reflexos de tela, mas os raios não acertam nada: libera de 600 a 960 MB de VRAM. Experimental na AMD.', toggle('launch.rtOff', l.rtOff)),
+    row('Ray tracing leve', 'Libera de 600 a 960 MB de VRAM, mas a iluminação perde os raios: luzes com manchas e granulado, rostos com sombras erradas (testado numa RX 7600). Deixe desligado; use só se a VRAM estourar e travar o jogo.', toggle('launch.rtOff', l.rtOff)),
   ]
   return card('O que mais pesa', rows.join(''))
 }

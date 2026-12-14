@@ -567,6 +567,8 @@ pub(crate) fn seed(seed: &Path) -> io::Result<(usize, usize)> {
         return Err(io::Error::other("not a list of pipelines"));
     };
     if !add.is_empty() {
+        // Brasa: on a first preparation the cache's folder is not made yet (os error 3).
+        std::fs::create_dir_all(&dir)?;
         append(&path, whole, TAG, add.iter().copied())?;
         // The save's index is read again (`load_disk`).
         *DISK.lock().unwrap_or_else(|e| e.into_inner()) = None;

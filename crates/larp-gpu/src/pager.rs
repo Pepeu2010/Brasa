@@ -1787,6 +1787,12 @@ pub fn title_pause_reasons() -> Option<u8> {
     (at != 0).then(|| unsafe { (at as *const u8).read_volatile() } & !2)
 }
 
+/// Brasa: the title is paused (its menu, its map): what it loads there is gone on the way back,
+/// so the memory governors take no step for it (13/12: each pause left the textures thinned).
+pub fn title_paused() -> bool {
+    title_pause_reasons().is_some_and(|r| r != 0)
+}
+
 /// the limiter's budget from the elastic budget's `next`, the pool's own
 /// budget `base`, its use `used` and the budget `lent` now: the own budget at least while
 /// `paused`; while it `holds` ([`limit_holds`]), at most the use (rounded up to a step, so never

@@ -517,13 +517,13 @@ pub struct Used {
 pub fn use_save(source: &Path, data_dir: &Path, base: &Path) -> Result<Used> {
     let current = current_saves(data_dir);
     if same(source, &current) {
-        bail!("This is already the save in use.");
+        bail!("Esse já é o save em uso.");
     }
     let found = containers(source);
     if found.is_empty() {
-        bail!("No game saves in {}", source.display());
+        bail!("Nenhum save do jogo em {}", source.display());
     }
-    let backup = store(base, &current, "antes da troca").context("Keeping the current save in the library")?;
+    let backup = store(base, &current, "antes da troca").context("Guardando o save atual na biblioteca")?;
 
     let title = data_dir.join(TITLE);
     let staged = title.join("saves.new");
@@ -538,11 +538,11 @@ pub fn use_save(source: &Path, data_dir: &Path, base: &Path) -> Result<Used> {
         return Err(error);
     }
     if current.exists() {
-        fs::rename(&current, &old).context("The current save is in use; close the game and try again")?;
+        fs::rename(&current, &old).context("O save atual está em uso: feche o jogo e tente de novo")?;
     }
     if let Err(error) = fs::rename(&staged, &current) {
         let _ = fs::rename(&old, &current);
-        return Err(error).context("Putting the save in place");
+        return Err(error).context("Colocando o save no lugar");
     }
     let _ = fs::remove_dir_all(&old);
     Ok(Used {

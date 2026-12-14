@@ -762,7 +762,7 @@ fn recommend(latest: Result<UpdateInfo>, rule: Option<crate::compat::Rule>) -> R
 /// publishes VODKA's NVIDIA builds.)
 fn check_latest() -> Result<UpdateInfo> {
     check_source(Source::GitHub).or_else(|api| {
-        check_by_redirect().map_err(|page| anyhow!("Could not check for updates on GitHub: {api:#}; the release page: {page:#}"))
+        check_by_redirect().map_err(|page| anyhow!("Não deu para procurar atualização no GitHub: {api:#}; página da versão: {page:#}"))
     })
 }
 
@@ -808,7 +808,7 @@ fn check_by_redirect() -> Result<UpdateInfo> {
         .build()
         .context("Creating HTTP client for updater")?;
     let page = Source::GitHub.latest_page();
-    let response = client.get(&page).send().context("Opening the latest release page")?;
+    let response = client.get(&page).send().context("Abrindo a página da última versão")?;
     let location = response
         .headers()
         .get(reqwest::header::LOCATION)
@@ -927,7 +927,7 @@ fn download_verified_zip(
     let checksums_url = info
         .checksums_url
         .as_deref()
-        .context("Release is missing SHA256SUMS.txt — cannot verify update integrity")?;
+        .context("A versão não tem SHA256SUMS.txt: não dá para conferir a atualização")?;
     ensure!(
         allowed_update_url(checksums_url),
         "Refusing checksums from an unknown host"
@@ -936,7 +936,7 @@ fn download_verified_zip(
     emit_progress(
         app,
         "checking",
-        format!("Fetching checksums for v{}…", info.latest_version),
+        format!("Baixando as somas de verificação da v{}…", info.latest_version),
         0,
         info.asset_size,
     );
@@ -1020,7 +1020,7 @@ fn download_verified_zip(
     let actual_hash = format!("{:x}", hasher.finalize());
     ensure!(
         actual_hash.eq_ignore_ascii_case(&expected_hash),
-        "SHA-256 mismatch for {asset_name}: expected {expected_hash}, got {actual_hash}"
+        "SHA-256 não confere em {asset_name}: esperado {expected_hash}, veio {actual_hash}"
     );
 
     Ok(temp)
@@ -1087,7 +1087,7 @@ fn write_atomic_file(dest: &Path, bytes: &[u8]) -> Result<()> {
             if dest.exists() {
                 fs::remove_file(dest).with_context(|| {
                     format!(
-                        "Could not replace {} — close VODKA / the game before updating",
+                        "Não deu para trocar {}: feche o jogo antes de atualizar",
                         dest.display()
                     )
                 })?;
@@ -1180,7 +1180,7 @@ fn apply_archive(archive_file: File, install_dir: &Path) -> Result<(Option<Vec<u
 
     ensure!(
         !entries.is_empty() || launcher_bytes.is_some(),
-        "Downloaded release archive contained no Brasa files"
+        "O pacote baixado não tinha arquivos do Brasa"
     );
 
     // Replace vodka.exe first so if an external game process holds a lock we abort cleanly
@@ -1231,7 +1231,7 @@ pub fn install_and_restart(
         None => {
             let info = check(base, test)?;
             if !info.update_available {
-                bail!("{} v{} is already up to date", product(EDITION), info.current_version);
+                bail!("{} v{} já é a versão mais nova", product(EDITION), info.current_version);
             }
             info
         }
@@ -1244,7 +1244,7 @@ pub fn install_and_restart(
     let install_dir = current_exe
         .parent()
         .map(Path::to_owned)
-        .context("Could not determine the Brasa install directory")?;
+        .context("Não deu para achar a pasta do Brasa")?;
 
     let client = http_client(Duration::from_secs(300))?;
     let temp = download_verified_zip(app, &client, &info, &install_dir)?;

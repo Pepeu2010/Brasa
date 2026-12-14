@@ -321,7 +321,9 @@ impl Config {
         let path = base.join("launcher-config.json");
         match fs::read(&path) {
             Ok(bytes) => {
-                let mut config: Self = serde_json::from_slice(&bytes)
+                // Notepad and Windows PowerShell 5 save UTF-8 with a BOM, which serde refuses.
+                let bytes = bytes.strip_prefix(b"\xEF\xBB\xBF").unwrap_or(&bytes);
+                let mut config: Self = serde_json::from_slice(bytes)
                     .with_context(|| format!("Reading {}", path.display()))?;
                 let beside = env::current_exe()
                     .ok()
@@ -358,7 +360,7 @@ impl Config {
         let options = &self.launch;
         ensure!(
             matches!(options.console.as_str(), "series-x" | "series-s"),
-            "Choose a console"
+            "Escolha um perfil de console"
         );
         ensure!(
             options.resolution == DEFAULT
@@ -369,14 +371,14 @@ impl Config {
                             .iter()
                             .any(|choice| choice.text == options.resolution)
                 }),
-            "Choose a supported resolution"
+            "Escolha uma resolução aceita"
         );
         ensure!(
             matches!(
                 options.dlss_preset.as_str(),
                 "default" | "M" | "L" | "K" | "J" | "E" | "D" | "C" | "B" | "A"
             ),
-            "Choose a supported DLSS preset"
+            "Escolha um preset de DLSS aceito"
         );
         ensure!(
             matches!(
@@ -389,11 +391,11 @@ impl Config {
                     | "l-int8"
                     | "l-perf"
             ),
-            "Choose a supported DLSS INT8 mode"
+            "Escolha um modo DLSS INT8 aceito"
         );
         ensure!(
             matches!(options.rt.as_str(), "hardware" | "off"),
-            "Choose a ray tracing mode"
+            "Escolha um modo de ray tracing"
         );
         ensure!(
             options.mip_bias.is_none_or(f32::is_finite),
@@ -401,7 +403,7 @@ impl Config {
         );
         ensure!(
             (5..=8).contains(&options.subrender_workers),
-            "Subrender workers must be between 5 and 8"
+            "Os trabalhadores de sub-renderização vão de 5 a 8"
         );
         for (label, value) in [
             ("Stream budget", options.stream_budget),
@@ -416,7 +418,7 @@ impl Config {
             options
                 .dstorage_cache_gb
                 .is_none_or(|amount| amount <= (u64::MAX >> 30)),
-            "DirectStorage cache cap is too large"
+            "O limite do cache do DirectStorage é grande demais"
         );
         ensure!(
             matches!(
@@ -439,7 +441,7 @@ impl Config {
 }
 
 pub fn absolute(path: &Path) -> Result<PathBuf> {
-    ensure!(path.is_absolute(), "Choose an absolute path");
+    ensure!(path.is_absolute(), "Escolha um caminho completo");
     // Keep the user-facing Windows path syntax for arguments and environment variables.
     Ok(path.to_owned())
 }
@@ -453,12 +455,12 @@ pub fn writable_dir(path: &Path) -> Result<PathBuf> {
     let parent = path
         .ancestors()
         .find(|dir| dir.exists())
-        .context("This drive does not exist")?;
+        .context("Esse disco não existe")?;
     let resolved = parent.canonicalize()?;
-    ensure!(resolved.is_dir(), "{} is a file", parent.display());
+    ensure!(resolved.is_dir(), "{} é um arquivo", parent.display());
     ensure!(
         !is_in_source_tree(&resolved),
-        "Choose a folder outside the LARP source tree"
+        "Escolha uma pasta fora do código do Brasa"
     );
     Ok(path)
 }
@@ -492,7 +494,7 @@ pub fn validate_path(key: &str, path: &Path) -> Result<()> {
         "gameDir" => {
             ensure!(
                 absolute(path)?.join(GAME_EXE).is_file(),
-                "Select the folder containing {GAME_EXE}"
+                "Escolha a pasta que tem o {GAME_EXE}"
             );
         }
         "larpExe" => {
@@ -501,11 +503,11 @@ pub fn validate_path(key: &str, path: &Path) -> Result<()> {
                     && path
                         .extension()
                         .is_some_and(|ext| ext.eq_ignore_ascii_case("exe")),
-                "Select the VODKA executable (vodka.exe)"
+                "Escolha o motor do Brasa (vodka.exe)"
             );
             ensure!(
                 !is_launcher_exe(path),
-                "That is the launcher itself (vodka-launcher.exe). Select vodka.exe instead."
+                "Esse é o próprio launcher. Escolha o vodka.exe."
             );
         }
         "dataDir" => {
@@ -528,7 +530,7 @@ pub fn validate_path(key: &str, path: &Path) -> Result<()> {
                         && path
                             .extension()
                             .is_some_and(|given| given.eq_ignore_ascii_case(ext))),
-                "Select an existing .{ext} file"
+                "Escolha um arquivo .{ext} que exista"
             );
         }
         _ => anyhow::bail!("Unknown path field"),
@@ -620,8 +622,15 @@ mod tests {
         config.launch.dlss_int8 = "unsupported".into();
         assert_eq!(
             config.validate().unwrap_err().to_string(),
-            "Choose a supported DLSS INT8 mode"
+            "Escolha um modo DLSS INT8 aceito"
         );
+    }
+
+    #[test]
+    fn a_config_saved_with_a_bom_loads() {
+        let dir = tempfile::tempdir().unwrap();
+        fs::write(dir.path().join("launcher-config.json"), b"\xEF\xBB\xBF{\"launch\": {\"rtOff\": true}}").unwrap();
+        assert!(Config::load(dir.path()).unwrap().launch.rt_off);
     }
 
     #[test]

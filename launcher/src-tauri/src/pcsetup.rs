@@ -125,7 +125,7 @@ fn elevated_powershell(script: &str) -> Result<()> {
         .status()
         .context("Starting PowerShell")?;
     if !status.success() {
-        bail!("The change was not made (administrator approval canceled or failed).");
+        bail!("A mudança não foi feita (a permissão de administrador foi negada ou falhou).");
     }
     Ok(())
 }
@@ -453,7 +453,7 @@ fn check_gpu(facts: &Facts) -> Check {
 
 fn check_driver(facts: &Facts) -> Option<Check> {
     let (major, minor) = facts.nvidia_driver?;
-    let title = "NVIDIA driver";
+    let title = "Driver NVIDIA";
     let detail = format!("Version {major}.{minor:02}.");
     Some(if (major, minor) >= MIN_NVIDIA_DRIVER {
         Check::new("driver", title, Status::Ok, detail)
@@ -462,26 +462,26 @@ fn check_driver(facts: &Facts) -> Option<Check> {
             "driver",
             title,
             Status::Warn,
-            format!("{detail} Older than {}.{:02}: update for DLSS 4 / Frame Generation and fewer driver resets.", MIN_NVIDIA_DRIVER.0, MIN_NVIDIA_DRIVER.1),
+            format!("{detail} Mais antigo que {}.{:02}: atualize para o DLSS 4, a geração de quadros e menos reinícios do driver.", MIN_NVIDIA_DRIVER.0, MIN_NVIDIA_DRIVER.1),
         )
-        .fix("Get the latest driver", false, false)
+        .fix("Baixar o driver mais novo", false, false)
     })
 }
 
 fn check_preset(facts: &Facts, console: &str, texture: &str) -> Option<Check> {
     let (want_console, want_texture) = recommended_preset(facts.vram_gb)?;
-    let title = "Settings for your VRAM";
+    let title = "Ajustes para a sua VRAM";
     let ok = console == want_console && (want_texture == "default" || texture == want_texture);
     let wanted = if want_texture == "default" {
         "Series S".to_owned()
     } else {
-        "Series S and Texture Detail −2 levels (fixes textures staying black or blurry on 6 GB cards)".to_owned()
+        "Series S e detalhe de textura −2 níveis (evita texturas pretas ou borradas em placas de 6 GB)".to_owned()
     };
     Some(if ok {
-        Check::new("preset", title, Status::Ok, format!("Matches the recommendation for {:.0} GB: {wanted}.", facts.vram_gb))
+        Check::new("preset", title, Status::Ok, format!("Igual ao recomendado para {:.0} GB: {wanted}.", facts.vram_gb))
     } else {
-        Check::new("preset", title, Status::Warn, format!("Recommended for {:.0} GB: {wanted}.", facts.vram_gb))
-            .fix("Apply recommended", false, false)
+        Check::new("preset", title, Status::Warn, format!("Recomendado para {:.0} GB: {wanted}.", facts.vram_gb))
+            .fix("Usar o recomendado", false, false)
     })
 }
 
@@ -489,13 +489,13 @@ fn check_nvprofile(facts: &Facts, exe: &Path, root: &Path) -> Option<Check> {
     if facts.vendor != 0x10de || !exe.is_file() {
         return None;
     }
-    let title = "NVIDIA shader cache profile";
+    let title = "Perfil de shaders NVIDIA";
     let code = command(exe).current_dir(root).arg("nvprofile").status().ok()?.code();
     Some(match code {
-        Some(0) => Check::new("nvprofile", title, Status::Ok, "The driver's shader heap is raised for vodka.exe (fewer 0x887A0005 device resets)."),
-        Some(2) => Check::new("nvprofile", title, Status::Warn, "The driver's shader heap is at its default 512 MB: 8 GB cards can hit 0x887A0005 device resets.")
-            .fix("Apply NVIDIA profile", true, false),
-        _ => Check::new("nvprofile", title, Status::Info, "Could not be checked."),
+        Some(0) => Check::new("nvprofile", title, Status::Ok, "O driver tem mais memória de shaders para o vodka.exe (menos reinícios 0x887A0005)."),
+        Some(2) => Check::new("nvprofile", title, Status::Warn, "A memória de shaders do driver está no padrão de 512 MB: placas de 8 GB podem reiniciar o driver (0x887A0005).")
+            .fix("Aplicar o perfil NVIDIA", true, false),
+        _ => Check::new("nvprofile", title, Status::Info, "Não deu para conferir."),
     })
 }
 
@@ -507,17 +507,17 @@ fn check_gpu_preference(facts: &Facts, exe: &Path) -> Option<Check> {
     if facts.adapters < 2 || !exe.is_file() {
         return None;
     }
-    let title = "GPU used by vodka.exe";
+    let title = "Placa usada pelo vodka.exe";
     Some(if gpu_pref_value(exe).is_some_and(|v| v.contains("GpuPreference=2")) {
-        Check::new("gpupref", title, Status::Ok, "Set to High performance.")
+        Check::new("gpupref", title, Status::Ok, "Em Alto desempenho.")
     } else {
         Check::new(
             "gpupref",
             title,
             Status::Warn,
-            "This PC has more than one GPU. Windows may run the game on the integrated one (very slow, or 0xC0000409 crashes).",
+            "Este PC tem mais de uma placa de vídeo. O Windows pode abrir o jogo na integrada (muito lento, ou fecha com 0xC0000409).",
         )
-        .fix("Use High performance GPU", false, false)
+        .fix("Usar a placa de alto desempenho", false, false)
     })
 }
 
@@ -525,11 +525,11 @@ fn check_hags(facts: &Facts) -> Option<Check> {
     if facts.vendor != 0x10de {
         return None;
     }
-    let title = "Hardware-accelerated GPU scheduling";
+    let title = "Agendamento de GPU acelerado por hardware";
     let mode = reg_value(GRAPHICS_KEY, "HwSchMode").and_then(|d| dword(&d));
     Some(match mode {
-        Some(2) => Check::new("hags", title, Status::Ok, "On (needed for DLSS Frame Generation)."),
-        _ => Check::new("hags", title, Status::Warn, "Off: DLSS Frame Generation cannot run without it.").fix("Turn on", true, true),
+        Some(2) => Check::new("hags", title, Status::Ok, "Ligado (a geração de quadros DLSS precisa dele)."),
+        _ => Check::new("hags", title, Status::Warn, "Desligado: a geração de quadros DLSS não roda sem ele.").fix("Ligar", true, true),
     })
 }
 
@@ -540,15 +540,15 @@ const GAME_FILES: &[(&str, &str)] = &[
 ];
 
 fn check_game_files(game_dir: &Path) -> Check {
-    let title = "Game files";
+    let title = "Arquivos do jogo";
     if game_dir.as_os_str().is_empty() {
-        return Check::new("gamefiles", title, Status::Info, "Choose the game folder in Settings → Game & Paths first.");
+        return Check::new("gamefiles", title, Status::Info, "Escolha antes a pasta do jogo em Avançado › Pastas.");
     }
     let missing: Vec<&str> = GAME_FILES.iter().filter(|(p, _)| !game_dir.join(p).is_file()).map(|(_, l)| *l).collect();
     if missing.is_empty() {
-        Check::new("gamefiles", title, Status::Ok, "The files the game checks at start are there.")
+        Check::new("gamefiles", title, Status::Ok, "Os arquivos que o jogo confere ao abrir estão lá.")
     } else {
-        Check::new("gamefiles", title, Status::Bad, format!("Missing: {}. Re-copy your game dump.", missing.join(", ")))
+        Check::new("gamefiles", title, Status::Bad, format!("Faltam: {}. Copie os arquivos do jogo de novo.", missing.join(", ")))
     }
 }
 
@@ -614,13 +614,13 @@ pub fn audit_shader_replace(dir: &Path) -> ShaderPackAudit {
 }
 
 fn check_shader_replace(config: &Config, root: &Path) -> Check {
-    let title = "Shader replacements";
+    let title = "Shaders substitutos";
     let Some(dir) = resolve_shader_replace_dir(config, root) else {
         return Check::new(
             "shaders",
             title,
             Status::Bad,
-            "Missing shader-replace folder next to vodka.exe. Extract the full vodka-win64.zip archive (including shader-replace) into one folder.",
+            "Falta a pasta shader-replace-amd-wide ao lado do vodka.exe. Extraia o Brasa inteiro de novo numa pasta só.",
         );
     };
     let audit = audit_shader_replace(&dir);
@@ -628,16 +628,16 @@ fn check_shader_replace(config: &Config, root: &Path) -> Check {
         let n = audit.foreign_files.len();
         let detail = if audit.has_victory_marker {
             format!(
-                "Found {n} foreign file(s) in shader-replace (Victory / ReVictory shader pack detected via .shader-pack-version). Foreign shader packs use a different layout and cause missing pipelines / a black 3D world."
+                "Há {n} arquivo(s) de outro pacote de shaders (Victory / ReVictory) na pasta de shaders. Eles usam outro formato e deixam pipelines faltando ou o mundo 3D preto."
             )
         } else if audit.foreign_dxil > 0 {
             format!(
-                "Found {n} unrecognized file(s) in shader-replace ({} foreign .dxil). Mixing shader packs from other forks (Victory, LarpCity, etc.) causes missing pipelines and a black 3D world.",
+                "Há {n} arquivo(s) desconhecidos na pasta de shaders ({} .dxil de fora). Misturar pacotes de shaders de outras versões (Victory, LarpCity...) deixa pipelines faltando e o mundo 3D preto.",
                 audit.foreign_dxil
             )
         } else {
             format!(
-                "Found {n} unrecognized extra file(s) in shader-replace. Clean them so only VODKA's shipped shaders remain."
+                "Há {n} arquivo(s) a mais na pasta de shaders. Limpe para ficar só o que vem com o Brasa."
             )
         };
         let status = if audit.has_victory_marker || audit.foreign_dxil > 0 {
@@ -645,21 +645,21 @@ fn check_shader_replace(config: &Config, root: &Path) -> Check {
         } else {
             Status::Warn
         };
-        return Check::new("shaders", title, status, detail).fix("Remove foreign shaders", false, false);
+        return Check::new("shaders", title, status, detail).fix("Tirar os shaders de fora", false, false);
     }
     if audit.vodka_files == 0 && !audit.is_source_tree {
         return Check::new(
             "shaders",
             title,
             Status::Bad,
-            "The shader-replace folder has no VODKA shader files. Re-extract shader-replace from vodka-win64.zip.",
+            "A pasta de shaders do Brasa está vazia. Extraia o Brasa inteiro de novo.",
         );
     }
     Check::new(
         "shaders",
         title,
         Status::Ok,
-        format!("Clean ({} VODKA shader files, no foreign shader packs).", audit.vodka_files),
+        format!("Limpa ({} shaders do Brasa, nenhum de fora).", audit.vodka_files),
     )
 }
 
@@ -683,14 +683,14 @@ fn running(list: &[(&str, &'static str)], procs: &[String]) -> Vec<&'static str>
 }
 
 fn check_controllers(procs: &[String]) -> Check {
-    let title = "Controller remappers";
+    let title = "Programas que remapeiam o controle";
     let found = running(REMAPPERS, procs);
     if found.is_empty() {
         Check::new(
             "remappers",
             title,
             Status::Ok,
-            "None running. If buttons still feel swapped, turn off Steam Input for VODKA (when added to Steam) and the controller's own remap app (e.g. SCUF).",
+            "Nenhum aberto. Se os botões ainda parecerem trocados, desligue o Steam Input para o jogo (se ele estiver na Steam) e o app de remapeamento do próprio controle (ex.: SCUF).",
         )
     } else {
         Check::new(
@@ -698,7 +698,7 @@ fn check_controllers(procs: &[String]) -> Check {
             title,
             Status::Warn,
             format!(
-                "{} running: it can swap triggers and bumpers or send each button twice. Close it while playing (VODKA reads Xbox, PlayStation and most pads directly).",
+                "{} aberto: ele pode trocar gatilhos e bumpers ou mandar cada botão duas vezes. Feche enquanto joga (o Brasa lê controles de Xbox, PlayStation e a maioria dos outros direto).",
                 found.join(", ")
             ),
         )
@@ -710,9 +710,9 @@ fn check_overlays(procs: &[String]) -> Option<Check> {
     (!found.is_empty()).then(|| {
         Check::new(
             "overlays",
-            "Overlays",
+            "Sobreposições",
             Status::Warn,
-            format!("{} running: its overlay can crash Frame Generation or cost frames. Close it if you have problems.", found.join(", ")),
+            format!("{} aberto: a sobreposição dele pode derrubar a geração de quadros ou custar fps. Feche se tiver problemas.", found.join(", ")),
         )
     })
 }
@@ -730,23 +730,23 @@ fn free_gb(_path: &Path) -> Option<f64> {
 }
 
 fn check_memory(facts: &Facts, cache_dir: &Path) -> Check {
-    let title = "Memory and disk";
+    let title = "Memória e disco";
     let mut notes = Vec::new();
     let mut status = Status::Ok;
     if facts.ram_gb > 0.0 {
         if facts.ram_gb < 15.0 {
             status = Status::Warn;
-            notes.push(format!("{:.0} GB RAM: 16 GB or more is needed; keep the pagefile System Managed and close other apps.", facts.ram_gb));
+            notes.push(format!("{:.0} GB de RAM: o jogo precisa de 16 GB ou mais; mantenha a memória virtual certa e feche outros programas.", facts.ram_gb));
         } else {
-            notes.push(format!("{:.0} GB RAM.", facts.ram_gb));
+            notes.push(format!("{:.0} GB de RAM.", facts.ram_gb));
         }
     }
     if let Some(free) = (!cache_dir.as_os_str().is_empty()).then(|| free_gb(cache_dir)).flatten() {
         if free < 20.0 {
             status = Status::Warn;
-            notes.push(format!("Only {free:.0} GB free on the shader cache drive: keep at least 20 GB free."));
+            notes.push(format!("Só {free:.0} GB livres no disco do cache de shaders: deixe pelo menos 20 GB livres."));
         } else {
-            notes.push(format!("{free:.0} GB free on the shader cache drive."));
+            notes.push(format!("{free:.0} GB livres no disco do cache de shaders."));
         }
     }
     Check::new("memory", title, status, notes.join(" "))
@@ -798,13 +798,13 @@ pub fn apply(id: &str, config: &Config, root: &Path) -> Result<String> {
             elevated_powershell(
                 "Set-ItemProperty -Path 'HKLM:\\SYSTEM\\CurrentControlSet\\Control\\GraphicsDrivers' -Name HwSchMode -Type DWord -Value 2",
             )?;
-            Ok("Hardware-accelerated GPU scheduling turned on. Restart Windows to apply it.".into())
+            Ok("Agendamento de GPU por hardware ligado. Reinicie o Windows para valer.".into())
         }
         "nvprofile" => {
             if crate::process::run_nvprofile_elevated(exe, root) {
                 Ok("NVIDIA shader cache profile applied.".into())
             } else {
-                bail!("The NVIDIA profile was not applied (administrator approval canceled or failed).")
+                bail!("O perfil NVIDIA não foi aplicado (a permissão de administrador foi negada ou falhou).")
             }
         }
         "gpupref" => {
@@ -812,9 +812,9 @@ pub fn apply(id: &str, config: &Config, root: &Path) -> Result<String> {
                 .args(["add", GPU_PREFS_KEY, "/v", &exe.to_string_lossy(), "/t", "REG_SZ", "/d", "GpuPreference=2;", "/f"])
                 .status()?;
             if !status.success() {
-                bail!("Windows refused the GPU preference.");
+                bail!("O Windows recusou a escolha de placa.");
             }
-            Ok("vodka.exe now runs on the High performance GPU.".into())
+            Ok("O vodka.exe agora abre na placa de alto desempenho.".into())
         }
         "shaders" => {
             let dir = resolve_shader_replace_dir(config, root)
@@ -827,14 +827,14 @@ pub fn apply(id: &str, config: &Config, root: &Path) -> Result<String> {
                 removed += 1;
             }
             if removed == 0 {
-                Ok("shader-replace is already clean.".into())
+                Ok("A pasta de shaders já está limpa.".into())
             } else {
                 Ok(format!(
-                    "Removed {removed} foreign file(s) from shader-replace. Run Prepare Shaders once if needed."
+                    "{removed} arquivo(s) de fora tirados da pasta de shaders. Prepare os shaders de novo se precisar."
                 ))
             }
         }
-        other => bail!("Nothing to apply for {other}"),
+        other => bail!("Nada para aplicar em {other}"),
     }
 }
 
@@ -923,11 +923,11 @@ mod tests {
         fs::write(dir.join("a53a7977fe762268.compute.dxil"), b"foreign").unwrap();
         let dirty = check_shader_replace(&cfg, temp.path());
         assert_eq!(dirty.status, Status::Bad);
-        assert_eq!(dirty.fix, Some("Remove foreign shaders"));
+        assert_eq!(dirty.fix, Some("Tirar os shaders de fora"));
         assert!(dirty.detail.contains("Victory"), "{}", dirty.detail);
 
         let msg = apply("shaders", &cfg, temp.path()).unwrap();
-        assert!(msg.contains("Removed 2"), "{msg}");
+        assert!(msg.starts_with("2 arquivo(s) de fora"), "{msg}");
         assert!(dir.join(shipped).is_file(), "VODKA's shipped file must remain");
         assert!(!dir.join(".shader-pack-version").exists());
         assert!(!dir.join("a53a7977fe762268.compute.dxil").exists());
