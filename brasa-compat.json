@@ -1,0 +1,19 @@
+{
+  "schema": 1,
+  "comment": "Lido pelo launcher do Brasa (launcher/src-tauri/src/compat.rs). A primeira regra que o PC cumpre escolhe a versao (tag do release; vazio = a mais nova). Campos de 'when' (todos opcionais): vendor (amd/nvidia/intel), gpu (lista de trechos do nome da placa), minVramGb, maxVramGb, minRamGb, maxRamGb, minCores, maxCores. logWebhook: webhook do Discord que recebe os logs das sessoes (vazio = nao envia).",
+  "logWebhook": "",
+  "rules": [
+    {
+      "when": { "vendor": "amd", "maxVramGb": 8 },
+      "version": "",
+      "whyPt": "A versão mais nova: ajustada para placas AMD de 8 GB (RX 7600, RX 6600), com o perfil de 60 fps.",
+      "whyEn": "The newest version: tuned for 8 GB AMD cards (RX 7600, RX 6600), with the 60 fps profile."
+    },
+    {
+      "when": {},
+      "version": "",
+      "whyPt": "A versão mais nova do Brasa.",
+      "whyEn": "The newest Brasa version."
+    }
+  ]
+}

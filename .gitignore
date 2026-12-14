@@ -1,0 +1,46 @@
+/target/
+/dist/
+/Run-Bench.ps1
+node_modules/
+/apps/launcher/src-tauri/target/
+/apps/launcher/dist/
+/launcher/src-tauri/target/
+/launcher/dist/
+
+*.log
+*.part
+*.zip
+*.dll
+*.exe
+*.pdb
+*.dmp
+*.mdmp
+*.rpf
+*.xvd
+*.xs
+
+# Local runtime downloads and game-derived data.
+/D3D12/
+/dlss/
+/fsr/
+/streamline/
+/sdl3-license.txt
+/.cache/
+/cache/
+/data/
+/dumps/
+/game/
+/logs/
+/saves/
+/storage/
+
+# the Kerosene mod menu (MIT) ships in the package, so its binaries are kept.
+!third-party/kerosene-*/**/*.dll
+# Lafy Music and VISE (built from their code here) ship in the package too.
+!third-party/lafy-*/**/*.dll
+
+# local test builds and package inputs, never in the repo (the pipeline list goes in
+# the release package only: package.ps1 -PipelineList).
+/pacote-teste/
+/target-v3/
+/.brasa/pipeline-list/

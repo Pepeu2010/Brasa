@@ -1,0 +1,20 @@
+BRASA - creditos e avisos de licenca
+====================================
+
+O Brasa e distribuido sob a GNU General Public License v3.0 ou posterior (arquivo LICENSE).
+Ele contem codigo de outros projetos de software livre. A licenca deles exige que os avisos abaixo
+acompanhem o codigo e os pacotes.
+
+Codigo GPL-3.0-or-later usado e modificado no Brasa:
+  - VODKA, de skuza: https://github.com/skuza-oss/vodka
+  - larp (LarpCity) e seus contribuidores: https://github.com/larpcity/larp
+    (inclui o gerador de quadros MVFG do larp 1.3.1)
+  - larp-amd, de iceboerg00: https://github.com/iceboerg00/larp-amd
+  - Sherex AMD, de lyrio4148: https://github.com/lyrio4148-code/Sherex-AMD
+  - StivenLVDK, de Stiven Melo (porte do MVFG): https://github.com/Stiven0101/StivenLVDK
+
+Componentes de terceiros, cada um com a propria licenca (pasta licencas\ do pacote):
+  Kerosene, MFG Unlocker, dlssg_sm86, NVIDIA Streamline e DLSS, AMD FidelityFX,
+  Intel XeSS, Microsoft D3D12 Agility SDK, SDL, libdeflate, opus, D3D12 Memory Allocator.
+
+O Brasa e um projeto de fa, sem nenhuma ligacao com a Rockstar Games ou a Take-Two Interactive.
