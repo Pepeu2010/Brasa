@@ -16,6 +16,7 @@ export function renderGuide(): string {
       'Use o perfil Series S (Console). O Series X pede mais do que 8 GB comportam.',
       'Deixe "Segurar a VRAM" e o "Ajuste automático de detalhe" em Automático: eles baixam o detalhe de longe antes de a memória estourar, e devolvem depois.',
       'Quando a placa estoura, o Windows joga parte da memória para a RAM e o fps não volta até fechar o jogo.',
+      'Libere VRAM antes de jogar: feche o Wallpaper Engine (~200 MB) e desligue o Instant Replay da AMD (~240 MB): AMD Software: Adrenalin Edition › aba Gravação e transmissão › Instant Replay em Desligado. Com a VRAM folgada o jogo mantém as texturas no detalhe cheio.',
     ])}
     ${card('Windows', [
       'Arquivo de paginação no C: (um SSD, de preferência NVMe junto do jogo). O Ajuste do PC conserta com um clique (28 GB fixo).',

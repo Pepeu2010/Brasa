@@ -13,18 +13,95 @@ use std::path::{Path, PathBuf};
 use anyhow::{Context, Result};
 use serde::{Deserialize, Serialize};
 
-/// The radio's data folder under vodka.exe's folder (Lafy Music 1.3.3 on), and its name before.
-const DATA: &str = "plugins\\lafy-custom-radio";
-const OLD_DATA: &str = "plugins\\gta6-custom-radio";
+/// The radio's data folder under vodka.exe's folder: VISE in `mods\` (the engine's mod loader
+/// loads its ViceHook), and where it was before (VISE beside vodka.exe; before Lafy Music 1.3.3).
+const DATA: &str = "mods\\plugins\\lafy-custom-radio";
+const OLD_DATA: &[&str] = &["plugins\\lafy-custom-radio", "plugins\\gta6-custom-radio"];
 
-/// the data folder of a Lafy Music before 1.3.3 (the player's songs, links and
-/// settings) becomes the new one where that is not there yet, as the plugin itself does at its
-/// start: the launcher's page reads and writes the new one before the game has run.
+/// The data folder of an older install (the player's songs, links and settings) becomes the new
+/// one where that is not there yet: the launcher's page reads and writes the new one before the
+/// game has run.
 pub fn migrate(root: &Path) {
-    let (old, new) = (root.join(OLD_DATA), root.join(DATA));
-    if old.is_dir() && !new.exists() {
-        let _ = fs::rename(&old, &new);
+    let new = root.join(DATA);
+    for old in OLD_DATA.iter().map(|o| root.join(o)) {
+        if old.is_dir() && !new.exists() {
+            let _ = new.parent().map(fs::create_dir_all);
+            let _ = fs::rename(&old, &new);
+        }
     }
+}
+
+/// Lafy Music's official releases (dukezaummm). The package does not carry it (no licence to
+/// pass it on): the launcher brings the latest one to this PC from the author's own page, checked
+/// against the SHA-256 GitHub gives for it, into [`STAGE`] (what goes into `mods\`, and its tag).
+const LATEST: &str = "https://api.github.com/repos/dukezaummm/Lafy-Music/releases/latest";
+const ASSET: &str = "Lafy-Music-source.zip";
+pub const STAGE: &str = "lafy";
+const TAG: &str = "versao.txt";
+
+#[derive(Deserialize)]
+struct Release {
+    tag_name: String,
+    assets: Vec<Asset>,
+}
+
+#[derive(Deserialize)]
+struct Asset {
+    name: String,
+    browser_download_url: String,
+    digest: Option<String>,
+}
+
+/// Brings [`STAGE`] to Lafy Music's latest release: its tag when it downloaded one, `None` when
+/// the one there is the latest.
+pub fn fetch(root: &Path) -> Result<Option<String>> {
+    let stage = root.join(STAGE);
+    let client = crate::updater::http_client(std::time::Duration::from_secs(180))?;
+    let text = client.get(LATEST).send()?.error_for_status()?.text()?;
+    let release: Release = serde_json::from_str(&text).context("ler a versão mais nova")?;
+    let have = fs::read_to_string(stage.join(TAG)).unwrap_or_default();
+    if have.trim() == release.tag_name && stage.join("mods").join("ViceHook.dll").is_file() {
+        return Ok(None);
+    }
+    let asset = release.assets.iter().find(|a| a.name == ASSET).context("a versão não traz o Lafy-Music-source.zip")?;
+    let want = asset.digest.as_deref().and_then(|d| d.strip_prefix("sha256:")).context("a versão não diz o SHA-256")?;
+    anyhow::ensure!(crate::updater::allowed_update_url(&asset.browser_download_url), "endereço fora do GitHub");
+    let bytes = client.get(&asset.browser_download_url).send()?.error_for_status()?.bytes()?;
+    use sha2::{Digest, Sha256};
+    let got: String = Sha256::digest(&bytes).iter().map(|b| format!("{b:02x}")).collect();
+    anyhow::ensure!(got.eq_ignore_ascii_case(want), "o arquivo baixado não confere com o SHA-256 da página oficial");
+    let new = root.join("lafy.novo");
+    let _ = fs::remove_dir_all(&new);
+    unpack(&bytes, &new.join("mods"))?;
+    fs::write(new.join(TAG), &release.tag_name)?;
+    let _ = fs::remove_dir_all(&stage);
+    fs::rename(&new, &stage).context("trocar a pasta lafy")?;
+    Ok(Some(release.tag_name))
+}
+
+/// The release's `mod\emulador\` (ViceHook and VISE) and `mod\mods\` (the radio's plugin and
+/// data), laid out in `to` as they go into `mods\`.
+fn unpack(zip: &[u8], to: &Path) -> Result<()> {
+    let mut zip = zip::ZipArchive::new(std::io::Cursor::new(zip)).context("abrir o zip do Lafy Music")?;
+    for i in 0..zip.len() {
+        let mut entry = zip.by_index(i)?;
+        // (`enclosed_name`: never a path out of `to`.)
+        let Some(path) = entry.enclosed_name() else { continue };
+        let Ok(rel) = path.strip_prefix("mod/emulador").or_else(|_| path.strip_prefix("mod/mods")) else {
+            continue;
+        };
+        if entry.is_dir() || rel.as_os_str().is_empty() {
+            continue;
+        }
+        let out = to.join(rel);
+        fs::create_dir_all(out.parent().unwrap_or(to))?;
+        std::io::copy(&mut entry, &mut fs::File::create(&out)?)?;
+    }
+    anyhow::ensure!(
+        to.join("ViceHook.dll").is_file() && to.join("plugins").join("vise-luau.asi").is_file(),
+        "o zip do Lafy Music não tem o ViceHook e o plugin onde deviam estar"
+    );
+    Ok(())
 }
 
 #[derive(Clone, Debug, Default, Deserialize, PartialEq, Serialize)]
@@ -158,7 +235,8 @@ pub fn load(root: &Path) -> Result<LafySettings> {
     let youtube = fs::read_to_string(dir.join("youtube.txt")).unwrap_or_default();
     let state = fs::read_to_string(dir.join("state.ini")).unwrap_or_default();
     Ok(LafySettings {
-        available: root.join("lafy").join(DATA).is_dir(),
+        // The launcher downloads it when the option is on.
+        available: true,
         installed: dir.join("radio.ini").is_file(),
         data_dir: dir.display().to_string(),
         music_dir: ini_get(&ini, "music_dir").unwrap_or_default(),
@@ -176,8 +254,8 @@ pub fn load(root: &Path) -> Result<LafySettings> {
 pub fn save(root: &Path, s: &LafySettings) -> Result<LafySettings> {
     let dir = data_dir(root);
     if !dir.join("radio.ini").is_file() {
-        let defaults = root.join("lafy").join(DATA);
-        anyhow::ensure!(defaults.is_dir(), "esta versão não traz o Lafy Music (falta a pasta lafy ao lado do vodka.exe)");
+        let defaults = root.join(STAGE).join(DATA);
+        anyhow::ensure!(defaults.is_dir(), "o Lafy Music ainda não foi baixado: deixe a opção ligada e abra o jogo uma vez");
         crate::process::copy_missing(&defaults, &dir).context("copiar os arquivos do Lafy Music")?;
     }
     let ini_path = dir.join("radio.ini");
@@ -253,10 +331,41 @@ mod tests {
     }
 
     #[test]
+    fn the_release_unpacks_as_it_goes_into_mods() {
+        use std::io::Write;
+        let mut buf = std::io::Cursor::new(Vec::new());
+        let mut z = zip::ZipWriter::new(&mut buf);
+        let o = zip::write::SimpleFileOptions::default();
+        for (name, data) in [
+            ("mod/emulador/ViceHook.dll", "hook"),
+            ("mod/emulador/profiles/natives.json", "{}"),
+            ("mod/mods/plugins/vise-luau.asi", "lafy"),
+            ("mod/mods/plugins/lafy-custom-radio/logo.png", "png"),
+            ("src/plugin.cpp", "code"),
+            ("mod/../../evil.dll", "no"),
+        ] {
+            z.start_file(name, o).unwrap();
+            z.write_all(data.as_bytes()).unwrap();
+        }
+        z.finish().unwrap();
+        let temp = tempfile::tempdir().unwrap();
+        let to = temp.path().join("out");
+        unpack(buf.get_ref(), &to).unwrap();
+        assert_eq!(fs::read_to_string(to.join("ViceHook.dll")).unwrap(), "hook");
+        assert!(to.join("profiles").join("natives.json").is_file());
+        assert!(to.join("plugins").join("lafy-custom-radio").join("logo.png").is_file());
+        assert!(!to.join("src").exists() && !temp.path().join("evil.dll").exists());
+        // A zip without the hook is refused.
+        let mut empty = std::io::Cursor::new(Vec::new());
+        zip::ZipWriter::new(&mut empty).finish().unwrap();
+        assert!(unpack(empty.get_ref(), &temp.path().join("vazio")).is_err());
+    }
+
+    #[test]
     fn save_puts_the_defaults_in_then_the_choices() {
         let temp = tempfile::tempdir().unwrap();
         let root = temp.path();
-        let defaults = root.join("lafy").join(DATA);
+        let defaults = root.join(STAGE).join(DATA);
         fs::create_dir_all(defaults.join("music")).unwrap();
         fs::write(defaults.join("radio.ini"), "; settings\r\nspotify=1\r\nyoutube_auto_download=1\r\n").unwrap();
         fs::write(defaults.join("youtube.txt"), "# links\r\n").unwrap();

@@ -383,7 +383,7 @@ fn parse_checksum(contents: &str, filename: &str) -> Option<String> {
     None
 }
 
-fn allowed_update_url(url: &str) -> bool {
+pub(crate) fn allowed_update_url(url: &str) -> bool {
     let Some(rest) = url.strip_prefix("https://") else {
         return false;
     };
@@ -399,7 +399,7 @@ fn allowed_update_url(url: &str) -> bool {
     )
 }
 
-fn http_client(timeout: Duration) -> Result<Client> {
+pub(crate) fn http_client(timeout: Duration) -> Result<Client> {
     Client::builder()
         .connect_timeout(Duration::from_secs(15))
         .timeout(timeout)

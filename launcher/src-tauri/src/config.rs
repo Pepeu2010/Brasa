@@ -150,10 +150,9 @@ pub struct LaunchOptions {
     /// goes (a Kerosene installed by hand stays).
     pub kerosene: bool,
     /// the Lafy Music radio (Spotify, YouTube links or a folder of songs on the car
-    /// radio; dukezaummm/Lafy-Music, from kunaiss's GTA 6 Custom Radio Station) on letilav0's VISE,
-    /// shipped in the package's `lafy` folder and put beside vodka.exe while this is on
-    /// (`process::sync_lafy`). VISE takes `xinput1_4.dll`, so Kerosene is then loaded by the engine's own
-    /// mod loader (`mods\`, `LARP_NO_MODS=0`). Off by default.
+    /// radio; dukezaummm/Lafy-Music, from kunaiss's GTA 6 Custom Radio Station) on letilav0's VISE:
+    /// its latest release downloaded from the author's page and put in `mods\` while this is on
+    /// (`process::sync_lafy`), loaded by the engine's mod loader (`LARP_NO_MODS=0`). On by default.
     pub lafy_music: bool,
 }
 
@@ -193,7 +192,7 @@ impl Default for LaunchOptions {
             keyboard_mouse: false,
             async_compute: false,
             defer_lists: true,
-            rt_hold_frames: Some(300),
+            rt_hold_frames: Some(0),
             auto_update: true,
             share_logs: true,
             anti_lag: true,
@@ -211,7 +210,7 @@ impl Default for LaunchOptions {
             detail_governor: "auto".into(),
             cache_epoch: crate::cleanup::CACHE_EPOCH,
             kerosene: false,
-            lafy_music: false,
+            lafy_music: true,
         }
     }
 }

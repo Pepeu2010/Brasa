@@ -375,6 +375,7 @@ const MANAGED_LARP_ENV_KEYS: &[&str] = &[
 /// tested on AMD). They are the launcher's: an older value in its own environment never reaches
 /// a launch.
 const BRASA_LARP_ENV_KEYS: &[&str] = &[
+    "LARP_ALIAS_TILED",
     "LARP_FSR_VERSION",
     "LARP_NO_MODS",
     "LARP_KEPT_MIPS_MB",
@@ -886,14 +887,18 @@ fn kept_mips_mb(vram: usize) -> &'static str {
 fn brasa_env(child: &mut Command, launch: &config::LaunchOptions, nvidia: bool) {
     let card = crate::hardware::detect().vram();
     if !nvidia {
+        // The alias pool in 64 KiB tiles, each over the title's own pages (378 MB instead of the
+        // placed 513): the placed packing read other targets' bytes as colour, red and green
+        // blocks at the first scene and after cutscenes (RX 7600, 14/12).
+        child.env("LARP_ALIAS_TILED", "1");
         // FSR 4.1.2 (FidelityFX SDK 2.4.0) in place of the FSR 3.1 the runtime picks on an RX 6000
         // (3.1 on a 4-6 GB card, [`fsr_version`]). Not on the NVIDIA core: FSR 4 is AMD's.
         child.env("LARP_FSR_VERSION", fsr_version(card));
     }
     child
-        // the engine's own mod loader loads Kerosene from `mods\` while Lafy Music's VISE
-        // has `xinput1_4.dll` ([`sync_kerosene_with`]).
-        .env("LARP_NO_MODS", if launch.kerosene && launch.lafy_music { "0" } else { "1" })
+        // the engine's own mod loader loads Lafy Music's ViceHook from `mods\`, and Kerosene's
+        // with it ([`sync_lafy`], [`sync_kerosene_with`]).
+        .env("LARP_NO_MODS", if launch.lafy_music { "0" } else { "1" })
         // the kept mip textures (a cache on the card): 256 MB tested on 8 GB, 128 MB
         // under 7 GB (6 GB cards), where every MB of the card's memory counts.
         .env("LARP_KEPT_MIPS_MB", kept_mips_mb(crate::hardware::detect().vram()))
@@ -956,8 +961,11 @@ fn brasa_env(child: &mut Command, launch: &config::LaunchOptions, nvidia: bool) 
             child.env("LARP_AUTO_TEXTURES", own("LARP_AUTO_TEXTURES", "0".into()));
         }
     }
-    // Ray tracing held back on the first frames of each entry into the world (AMD cards hung there).
-    child.env("LARP_RT_HOLD_FRAMES", launch.rt_hold_frames.unwrap_or(300).to_string());
+    // No ray tracing held back on entering the world: held, the title's denoiser had no rays and
+    // the first scene and every return from the pause came in coloured smears and ghosts (RX 7600,
+    // Windows 11, 14/12: none with 0, no hang). 300, the old default every config saved, reads as 0.
+    let hold = launch.rt_hold_frames.filter(|&n| n != 300).unwrap_or(0);
+    child.env("LARP_RT_HOLD_FRAMES", hold.to_string());
     // Exclusive fullscreen, which the driver's Radeon Super Resolution needs (off: the F10
     // menu's borderless or windowed).
     // A picture of another aspect than the monitor's: stretched over it (borderless or exclusive),
@@ -985,7 +993,7 @@ fn sync_kerosene(root: &Path, on: bool) -> Option<String> {
 }
 
 /// [`sync_kerosene`], `loader` saying whether Kerosene's `xinput1_4.dll` goes beside vodka.exe too:
-/// not while Lafy Music's VISE has that name ([`sync_lafy`]); the engine's mod loader then loads
+/// not while Lafy Music is on ([`sync_lafy`]): the engine's mod loader then loads
 /// `mods\ViceHook.dll`, which loads `Kerosene.asi` (`LARP_NO_MODS=0`, apps/larp `mods.rs`).
 fn sync_kerosene_with(root: &Path, on: bool, loader: bool) -> Option<String> {
     let source = root.join(KEROSENE_DIR);
@@ -1002,13 +1010,19 @@ fn sync_kerosene_with(root: &Path, on: bool, loader: bool) -> Option<String> {
             let _ = fs::remove_file(&dll);
         }
         let _ = fs::remove_file(mods.join("Kerosene.asi"));
-        let _ = fs::remove_file(mods.join("ViceHook.dll"));
+        if !mods.join(LAFY_MARK).is_file() {
+            let _ = fs::remove_file(mods.join("ViceHook.dll"));
+        }
         let _ = fs::remove_dir_all(mods.join("Kerosene"));
         let _ = fs::remove_file(&mark);
         return Some("Kerosene: desligado (tirado da pasta do jogo).".into());
     }
     if !ours.is_file() {
         return Some("Kerosene: ligado, mas falta a pasta kerosene ao lado do vodka.exe (a atualização pelo launcher até a 1.16.28 não a trazia). Clique em \"Completar instalação\" no aviso do launcher, ou extraia o zip completo desta versão por cima da pasta.".into());
+    }
+    // Through ViceHook in `mods\` (Lafy Music on): its own loader goes, or it would load twice.
+    if !loader && dll.is_file() && fs::read(&dll).ok() == fs::read(&ours).ok() {
+        let _ = fs::remove_file(&dll);
     }
     let installed = mark.is_file()
         && mods.join("Kerosene.asi").is_file()
@@ -1029,62 +1043,89 @@ fn sync_kerosene_with(root: &Path, on: bool, loader: bool) -> Option<String> {
     Some("Kerosene: ligado (menu no jogo: controle RB + seta esquerda, teclado F4).".into())
 }
 
-/// the Lafy Music radio the package carries (`lafy\`: VISE's `xinput1_4.dll` and
-/// `vise_core.dll`, `vise.ini`, `profiles\`, `plugins\vise-luau.asi` (Lafy Music), its data in
-/// `plugins\lafy-custom-radio\` and `scripts\lafy\`), and the file the launcher leaves when it put it there.
-const LAFY_DIR: &str = "lafy";
-const LAFY_MARK: &str = "plugins\\Lafy-pelo-launcher.txt";
-/// What of [`LAFY_DIR`] goes back out when the option is turned off (the radio's settings, the
-/// player's links and songs in `plugins\lafy-custom-radio\` stay).
-const LAFY_FILES: &[&str] = &["xinput1_4.dll", "vise_core.dll", "plugins\\vise-luau.asi"];
+/// the file the launcher leaves in `mods\` when it put Lafy Music there.
+const LAFY_MARK: &str = "Lafy-pelo-launcher.txt";
 
-/// puts the package's Lafy Music and VISE beside vodka.exe (in `root`) when `on`, and
-/// takes away what the launcher put there when not. Kerosene's loader of the same name is replaced
-/// (Kerosene then goes by the engine's mod loader, [`sync_kerosene_with`]); another mod's is moved to
-/// `lafy-backup\`. The radio's own files (`radio.ini`, `youtube.txt`, the songs) are never written over.
+/// The files under `dir`, relative to it.
+fn files_under(dir: &Path) -> Vec<PathBuf> {
+    let mut out = Vec::new();
+    let mut todo = vec![dir.to_path_buf()];
+    while let Some(d) = todo.pop() {
+        for entry in fs::read_dir(&d).into_iter().flatten().flatten() {
+            let path = entry.path();
+            if path.is_dir() {
+                todo.push(path);
+            } else if let Ok(rel) = path.strip_prefix(dir) {
+                out.push(rel.to_path_buf());
+            }
+        }
+    }
+    out
+}
+
+/// Whether `rel` (under `mods\`) is the player's own radio settings, never written over.
+fn lafy_setting(rel: &Path) -> bool {
+    rel.starts_with("plugins/lafy-custom-radio")
+        && rel.extension().is_some_and(|e| e.eq_ignore_ascii_case("ini") || e.eq_ignore_ascii_case("txt"))
+}
+
+/// puts Lafy Music (its ViceHook, VISE and the radio's plugin) in `mods\` beside vodka.exe (in
+/// `root`) when `on`, the latest release brought from the author's page first
+/// ([`crate::lafy::fetch`]); the engine's mod loader loads it (`LARP_NO_MODS=0`). Off: what the
+/// launcher put there goes, but the player's songs and settings, and ViceHook while Kerosene uses it.
 fn sync_lafy(root: &Path, on: bool) -> Option<String> {
-    let source = root.join(LAFY_DIR);
-    let mark = root.join(LAFY_MARK);
-    let dll = root.join("xinput1_4.dll");
-    let ours = source.join("xinput1_4.dll");
-    let same = |a: &Path, b: &Path| fs::read(a).ok().zip(fs::read(b).ok()).is_some_and(|(x, y)| x == y);
+    sync_lafy_with(root, on, crate::lafy::fetch)
+}
+
+fn sync_lafy_with(
+    root: &Path,
+    on: bool,
+    fetch: impl FnOnce(&Path) -> anyhow::Result<Option<String>>,
+) -> Option<String> {
+    let stage = root.join(crate::lafy::STAGE).join("mods");
+    let mods = root.join("mods");
+    let mark = mods.join(LAFY_MARK);
     if !on {
         if !mark.is_file() {
             return None;
         }
-        for file in LAFY_FILES {
-            let at = root.join(file);
-            if same(&at, &source.join(file)) {
-                let _ = fs::remove_file(&at);
+        let kerosene = mods.join("Kerosene.asi").is_file();
+        for rel in files_under(&stage) {
+            let shared = kerosene && rel.as_os_str().eq_ignore_ascii_case("ViceHook.dll");
+            if !shared && !rel.starts_with("plugins/lafy-custom-radio") {
+                let _ = fs::remove_file(mods.join(&rel));
             }
         }
         let _ = fs::remove_file(&mark);
         return Some("Lafy Music: desligado (tirado da pasta do jogo; as suas músicas e links ficam).".into());
     }
-    if !ours.is_file() {
-        return Some("Lafy Music: ligado, mas falta a pasta lafy ao lado do vodka.exe. Clique em \"Completar instalação\" no aviso do launcher, ou extraia o zip completo desta versão por cima da pasta.".into());
-    }
-    let installed = mark.is_file() && LAFY_FILES.iter().all(|f| same(&root.join(f), &source.join(f)));
-    if installed {
+    let fetched = match fetch(root) {
+        Ok(tag) => tag,
+        // Offline: the release already here goes on.
+        Err(_) if stage.join("ViceHook.dll").is_file() => None,
+        Err(e) => {
+            return Some(format!(
+                "Lafy Music: não deu para baixar da página oficial ({e:#}). Confira a internet e abra o jogo de novo."
+            ));
+        }
+    };
+    if mark.is_file() && fetched.is_none() {
         return None;
     }
-    let kerosene_loader = root.join(KEROSENE_DIR).join("bin").join("xinput1_4.dll");
-    if dll.is_file() && !same(&dll, &ours) && !same(&dll, &kerosene_loader) {
-        let backup = root.join("lafy-backup");
-        let _ = fs::create_dir_all(&backup);
-        let _ = fs::rename(&dll, backup.join("xinput1_4.dll"));
-    }
-    // Lafy Music 1.3.3 on keeps its data in `plugins\lafy-custom-radio\`.
     crate::lafy::migrate(root);
-    let copied = LAFY_FILES.iter().all(|f| {
-        let to = root.join(f);
-        to.parent().is_none_or(|p| fs::create_dir_all(p).is_ok()) && fs::copy(source.join(f), &to).is_ok()
-    }) && copy_missing(&source, root).is_ok();
+    let copied = files_under(&stage).into_iter().all(|rel| {
+        let to = mods.join(&rel);
+        (lafy_setting(&rel) && to.exists())
+            || to.parent().is_some_and(|p| fs::create_dir_all(p).is_ok()) && fs::copy(stage.join(&rel), &to).is_ok()
+    });
     if !copied {
         return Some("Lafy Music: não deu para copiar para a pasta do jogo (feche o jogo e tente de novo).".into());
     }
-    let _ = fs::write(&mark, "Lafy Music e VISE postos pelo launcher do Brasa (opção Lafy Music). Desligue a opção para tirar.\r\n");
-    Some("Lafy Music: ligado (no carro, segure a seta para a esquerda e escolha Lafy Music; F8 liga e desliga).".into())
+    let _ = fs::write(&mark, "Lafy Music posto pelo launcher do Brasa (opção Lafy Music). Desligue a opção para tirar.\r\n");
+    let version = fetched.map(|t| format!(" {t}")).unwrap_or_default();
+    Some(format!(
+        "Lafy Music{version}: ligado (no carro, segure a seta para a esquerda e escolha Lafy Music; F8 liga e desliga)."
+    ))
 }
 
 /// copies the folder `from` into `to`, file by file, only what is not there yet.
@@ -2080,7 +2121,7 @@ mod tests {
     }
 
     #[test]
-    fn lafy_takes_the_loader_and_kerosene_goes_by_the_engine() {
+    fn lafy_goes_in_mods_with_kerosene_and_keeps_the_players_settings() {
         let temp = tempfile::tempdir().unwrap();
         let root = temp.path();
         let k = root.join(KEROSENE_DIR);
@@ -2089,33 +2130,37 @@ mod tests {
         fs::write(k.join("bin").join("xinput1_4.dll"), b"kerosene loader").unwrap();
         fs::write(k.join("mods").join("Kerosene.asi"), b"asi").unwrap();
         fs::write(k.join("mods").join("ViceHook.dll"), b"hook").unwrap();
-        let l = root.join(LAFY_DIR);
+        let l = root.join(crate::lafy::STAGE).join("mods");
         fs::create_dir_all(l.join("plugins").join("lafy-custom-radio")).unwrap();
-        fs::write(l.join("xinput1_4.dll"), b"vise loader").unwrap();
+        fs::write(l.join("ViceHook.dll"), b"hook").unwrap();
         fs::write(l.join("vise_core.dll"), b"core").unwrap();
         fs::write(l.join("plugins").join("vise-luau.asi"), b"lafy").unwrap();
         fs::write(l.join("plugins").join("lafy-custom-radio").join("radio.ini"), b"spotify=1").unwrap();
+        let offline = |_: &Path| -> anyhow::Result<Option<String>> { anyhow::bail!("offline") };
+        let mods = root.join("mods");
         // Kerosene alone: its loader.
-        assert!(sync_lafy(root, false).is_none());
+        assert!(sync_lafy_with(root, false, offline).is_none());
         assert!(sync_kerosene_with(root, true, true).is_some());
         assert_eq!(fs::read(root.join("xinput1_4.dll")).unwrap(), b"kerosene loader");
-        // Lafy on: VISE's loader in its place, Kerosene stays in mods without one.
-        assert!(sync_lafy(root, true).is_some());
+        // Lafy on (offline: the release already here): all in mods.
+        assert!(sync_lafy_with(root, true, offline).is_some());
         assert!(sync_kerosene_with(root, true, false).is_none());
-        assert_eq!(fs::read(root.join("xinput1_4.dll")).unwrap(), b"vise loader");
-        assert!(root.join("mods").join("Kerosene.asi").is_file());
-        assert!(root.join("vise_core.dll").is_file() && root.join("plugins").join("vise-luau.asi").is_file());
-        assert!(!root.join("kerosene-backup").exists() && !root.join("lafy-backup").exists());
-        // The player's radio settings are never written over.
-        fs::write(root.join("plugins").join("lafy-custom-radio").join("radio.ini"), b"spotify=0").unwrap();
-        assert!(sync_lafy(root, true).is_none());
-        assert_eq!(fs::read(root.join("plugins").join("lafy-custom-radio").join("radio.ini")).unwrap(), b"spotify=0");
-        // Lafy off: VISE goes, the radio's files stay, Kerosene gets its loader back.
-        assert!(sync_lafy(root, false).is_some());
-        assert!(!root.join("vise_core.dll").exists() && !root.join("plugins").join("vise-luau.asi").exists());
-        assert!(root.join("plugins").join("lafy-custom-radio").join("radio.ini").is_file());
-        assert!(sync_kerosene_with(root, true, true).is_some());
-        assert_eq!(fs::read(root.join("xinput1_4.dll")).unwrap(), b"kerosene loader");
+        assert!(!root.join("xinput1_4.dll").exists());
+        assert!(mods.join("Kerosene.asi").is_file() && mods.join("vise_core.dll").is_file());
+        assert!(mods.join("plugins").join("vise-luau.asi").is_file());
+        // The player's radio settings are never written over, even by a new release.
+        fs::write(mods.join("plugins").join("lafy-custom-radio").join("radio.ini"), b"spotify=0").unwrap();
+        assert!(sync_lafy_with(root, true, |_| Ok(None)).is_none());
+        assert!(sync_lafy_with(root, true, |_| Ok(Some("v9".into()))).is_some_and(|t| t.contains("v9")));
+        assert_eq!(fs::read(mods.join("plugins").join("lafy-custom-radio").join("radio.ini")).unwrap(), b"spotify=0");
+        // Lafy off: VISE goes, the radio's files and Kerosene's ViceHook stay.
+        assert!(sync_lafy_with(root, false, offline).is_some());
+        assert!(!mods.join("vise_core.dll").exists() && !mods.join("plugins").join("vise-luau.asi").exists());
+        assert!(mods.join("plugins").join("lafy-custom-radio").join("radio.ini").is_file());
+        assert!(mods.join("ViceHook.dll").is_file());
+        // No release here and no internet: it says so.
+        let empty = tempfile::tempdir().unwrap();
+        assert!(sync_lafy_with(empty.path(), true, offline).is_some_and(|t| t.contains("baixar")));
     }
 
     #[test]

@@ -32,7 +32,7 @@ export function avancado(): string {
       row('Preencher a tela', 'Quando a imagem tem outro formato que o do monitor.', select('launch.fillScreen', l.fillScreen, [['stretch', 'Esticar'], ['crop', 'Cortar'], ['bars', 'Bordas pretas']])),
       row('Kerosene (menu de mods)', 'No jogo: F4, ou RB + seta para a esquerda.', toggle('launch.kerosene', l.kerosene)),
       lafy.available
-        ? row('Lafy Music (rádio no carro)', 'No carro, segure a seta para a esquerda e escolha Lafy Music. F8 liga e desliga.', toggle('launch.lafyMusic', l.lafyMusic))
+        ? row('Lafy Music (rádio no carro)', 'Suas músicas do Spotify, links do YouTube ou uma pasta de músicas no rádio do carro. O launcher baixa a versão mais nova da página oficial do dukezaummm ao abrir o jogo. No carro, segure a seta para a esquerda e escolha Lafy Music; F8 liga e desliga.', toggle('launch.lafyMusic', l.lafyMusic))
         : row('Lafy Music (rádio no carro)', 'Do dukezaummm: baixe na página oficial dele e siga as instruções de lá.', button('Página oficial', 'link', { kind: 'ghost', arg: 'lafy-releases' })),
     ].join(''))}
     ${card('Tela e latência', [
