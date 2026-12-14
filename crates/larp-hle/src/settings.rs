@@ -568,7 +568,7 @@ pub fn screen_effect_kept(effect: ScreenEffect) -> bool {
 // moved and 6-7 fps. So before the budget is reached (`GOVERNOR_MARGIN` under it, for
 // `GOVERNOR_HOT` reports in a row) the governor takes a step down: object detail distance
 // (`lod_scale`, given to the title's settings manager as the menu's changes are, [`asking`])
-// 0.75, then 0.5, then the streamed textures a level down (`larp_gpu::cardmem::ask_texture_drop`);
+// 0.75, then 0.5 (Brasa: the textures are left to the streaming valve, `GOVERNOR_STEPS`);
 // with room (`GOVERNOR_ROOM` under the budget for `GOVERNOR_CALM` reports) a step back up. The
 // player's own choices are never raised past and never written: settings.ini stays as the menu
 // left it. `LARP_DETAIL_GOVERNOR=1` (the launcher's "Ajuste automático de detalhe").
@@ -589,12 +589,14 @@ const GOVERNOR_MOST_BACKOFF: u8 = 3;
 /// pause reasons at the last report and the step it was at when the pause started.
 static GOVERNOR_PROBING: Mutex<(u8, u8, u8, Option<usize>)> = Mutex::new((0, u8::MAX, 0, None));
 /// Each step's object detail distance (None: the player's) and streamed textures' levels down;
-/// the last two in a scene alone ([`governor_scene`]).
-const GOVERNOR_STEPS: [(Option<&str>, u32); 6] =
-    [(None, 0), (Some("0.75"), 0), (Some("0.5"), 0), (Some("0.5"), 1), (Some("0.25"), 1), (Some("0.25"), 2)];
+/// Brasa: object distance only. Every streamed texture levels down (and 0.25) was the "massinha"
+/// of the cutscenes on an 8 GB card (RX 7600, 14/12: step 5 in every scene, the card 300-600 MB
+/// under its budget); the engine's streaming valve (`larp_gpu::cardmem`) thins the far textures
+/// first and keeps the near ones, so the governor leaves the textures to it.
+const GOVERNOR_STEPS: [(Option<&str>, u32); 3] = [(None, 0), (Some("0.75"), 0), (Some("0.5"), 0)];
 /// The lowest step out of a scene, and the step a scene starts at with the card near its budget.
-const GOVERNOR_GAME_MOST: usize = 3;
-const GOVERNOR_SCENE_START: usize = 5;
+const GOVERNOR_GAME_MOST: usize = 2;
+const GOVERNOR_SCENE_START: usize = 2;
 /// In a scene, the card counts as near its budget this far under it (a scene loads its set in a
 /// few seconds; the 13/12 test 53 reached 7.56 GB on a 7.02 GB budget in a 33 s cutscene, at
 /// step 3, the RT at 1.3 GB).
@@ -1414,32 +1416,31 @@ mod tests {
         assert_eq!(governor_next(0, &mut hot, &mut calm, true, false, false, GOVERNOR_PROBE), 1);
         assert_eq!(governor_next(1, &mut hot, &mut calm, false, false, false, GOVERNOR_PROBE), 1, "between: hold");
         for _ in 0..GOVERNOR_HOT * 3 {
-            let s = governor_next(3, &mut hot, &mut calm, true, false, false, GOVERNOR_PROBE);
-            assert_eq!(s, GOVERNOR_GAME_MOST, "out of a scene never past the game's last step");
+            let s = governor_next(2, &mut hot, &mut calm, true, false, false, GOVERNOR_PROBE);
+            assert_eq!(s, GOVERNOR_GAME_MOST, "never past the last step");
         }
-        let mut step = 3;
+        let mut step = 2;
         for _ in 0..GOVERNOR_CALM - 1 {
             step = governor_next(step, &mut hot, &mut calm, false, true, false, GOVERNOR_PROBE);
         }
-        assert_eq!(step, 3);
-        assert_eq!(governor_next(step, &mut hot, &mut calm, false, true, false, GOVERNOR_PROBE), 2);
+        assert_eq!(step, 2);
+        assert_eq!(governor_next(step, &mut hot, &mut calm, false, true, false, GOVERNOR_PROBE), 1);
         assert_eq!(GOVERNOR_STEPS[0], (None, 0), "step 0 is the player's own");
-        // In a scene: a step a report near the budget, to the scene's last, never back up.
+        assert!(GOVERNOR_STEPS.iter().all(|&(_, levels)| levels == 0), "the textures are the streaming valve's");
+        // In a scene: a step a report near the budget, to the last, never back up.
         let (mut hot, mut calm) = (0, 0);
-        assert_eq!(governor_next(4, &mut hot, &mut calm, true, false, true, GOVERNOR_PROBE), 5);
-        assert_eq!(governor_next(5, &mut hot, &mut calm, true, false, true, GOVERNOR_PROBE), 5);
+        assert_eq!(governor_next(1, &mut hot, &mut calm, true, false, true, GOVERNOR_PROBE), 2);
+        assert_eq!(governor_next(2, &mut hot, &mut calm, true, false, true, GOVERNOR_PROBE), 2);
         for _ in 0..GOVERNOR_CALM * 2 {
-            assert_eq!(governor_next(5, &mut hot, &mut calm, false, true, true, GOVERNOR_PROBE), 5);
+            assert_eq!(governor_next(2, &mut hot, &mut calm, false, true, true, GOVERNOR_PROBE), 2);
         }
         // Brasa: without the room above, a step back after GOVERNOR_PROBE reports not near.
         let (mut hot, mut calm) = (0, 0);
         for _ in 0..GOVERNOR_PROBE - 1 {
-            assert_eq!(governor_next(3, &mut hot, &mut calm, false, false, false, GOVERNOR_PROBE), 3);
+            assert_eq!(governor_next(2, &mut hot, &mut calm, false, false, false, GOVERNOR_PROBE), 2);
         }
-        assert_eq!(governor_next(3, &mut hot, &mut calm, false, false, false, GOVERNOR_PROBE), 2);
-        assert_eq!(governor_next(2, &mut hot, &mut calm, false, false, false, GOVERNOR_PROBE << 1), 2, "a doubled wait holds");
-        // The scene over: back to the game's last step at once.
-        assert_eq!(governor_next(5, &mut hot, &mut calm, false, false, false, GOVERNOR_PROBE), GOVERNOR_GAME_MOST);
+        assert_eq!(governor_next(2, &mut hot, &mut calm, false, false, false, GOVERNOR_PROBE), 1);
+        assert_eq!(governor_next(1, &mut hot, &mut calm, false, false, false, GOVERNOR_PROBE << 1), 1, "a doubled wait holds");
     }
 
     #[test]
