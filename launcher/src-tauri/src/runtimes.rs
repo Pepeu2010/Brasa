@@ -393,9 +393,23 @@ fn status(root: &Path, package: &Package) -> Status {
     }
 }
 
+/// Brasa: what only an NVIDIA card runs (DLSS, its Streamline frame generation, the unlocker).
+const NVIDIA_ONLY: &[&str] = &["dlss", "dlss-rr", "dlss-int8", "streamline", "mfg"];
+
+/// whether `id` is for the card `gpu` names: NVIDIA's packages only on an NVIDIA card; every
+/// package where the card is unknown.
+fn for_card(id: &str, gpu: Option<&str>) -> bool {
+    !NVIDIA_ONLY.contains(&id) || gpu.is_none_or(|g| g.to_ascii_lowercase().contains("nvidia"))
+}
+
+/// the packages for this PC's card ([`for_card`]).
+fn packages() -> impl Iterator<Item = &'static Package> {
+    let gpu = crate::hardware::detect().gpu;
+    PACKAGES.iter().filter(move |package| for_card(package.id, gpu.as_deref()))
+}
+
 pub fn list(root: Option<&Path>) -> Vec<Status> {
-    PACKAGES
-        .iter()
+    packages()
         .map(|package| {
             if let Some(root) = root {
                 status(root, package)
@@ -577,7 +591,7 @@ pub fn install(app: &AppHandle, root: &Path, id: Option<&str>) -> Result<()> {
         return Ok(());
     }
     let mut errors = Vec::new();
-    for package in PACKAGES {
+    for package in packages() {
         let current = status(root, package);
         if current.status == State::Missing
             && let Err(error) = install_one(app, &client, root, package, &current)
@@ -632,6 +646,18 @@ pub fn import(app: &AppHandle, root: &Path, id: &str, files: &[PathBuf]) -> Resu
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn nvidia_packages_only_for_an_nvidia_card() {
+        let amd = Some("AMD Radeon RX 7600");
+        assert!(!for_card("dlss", amd) && !for_card("streamline", amd) && !for_card("mfg", amd));
+        assert!(for_card("fsr", amd) && for_card("xess", amd) && for_card("agility", amd));
+        assert!(for_card("dlss", Some("NVIDIA GeForce RTX 4060")) && for_card("fsr", Some("NVIDIA GeForce RTX 4060")));
+        assert!(for_card("dlss", None), "card unknown: everything");
+        for id in NVIDIA_ONLY {
+            assert!(PACKAGES.iter().any(|p| p.id == *id), "{id} is a package");
+        }
+    }
 
     #[test]
     fn commit_creates_nested_runtime_directories() {
