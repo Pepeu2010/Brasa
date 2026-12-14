@@ -618,11 +618,31 @@ mod sampler {
             Some(target) => {
                 // Keep both figures within four columns, even on cards over 99 GB.
                 let precision = usize::from(used.max(target) < 99.95);
-                format!("used {used:.precision$}  target {target:.precision$} GB")
+                format!("usa {used:.precision$}  alvo {target:.precision$} GB")
             }
-            None => format!("used {used:.1} GB"),
+            None => format!("usa {used:.1} GB"),
         };
-        [line("VRAM", usage, tone), line("DXGI budget", format!("{:.1} GB", gb(budget)), Tone::Value)]
+        [line("VRAM", usage, tone), line("limite do Windows", format!("{:.1} GB", gb(budget)), Tone::Value)]
+    }
+
+    /// A pool's name in the panel, in Portuguese (`Pool::name` stays English for the logs).
+    fn pt_name(pool: Pool) -> &'static str {
+        match pool {
+            Pool::Streamed => "texturas carregadas",
+            Pool::Textures => "texturas fixas",
+            Pool::Copies => "cópias do jogo",
+            Pool::FedHeap => "heap gráfico",
+            Pool::Geometry => "geometria",
+            Pool::RayTracing => "ray tracing",
+            Pool::Bind => "ligações, tabelas",
+            Pool::FrameGen => "geração de quadros",
+            Pool::Sharpen => "nitidez",
+            Pool::RayReconstruction => "reconstrução de raios",
+            Pool::Upload => "envio à placa",
+            Pool::ReadBack => "leituras da placa",
+            Pool::Diagnostics => "diagnóstico",
+            Pool::AliasPool => "memória compartilhada",
+        }
     }
 
     /// A size as the pools' rows give it: GB with a decimal from 1 GB on,
@@ -668,9 +688,9 @@ mod sampler {
         let unnamed_c = super::super::unnamed_rgb();
         let a = crate::hostmem::now();
         let mut parts: Vec<(&str, u64, [u8; 3])> =
-            a.largest(Place::Card).into_iter().map(|(p, bytes)| (p.name(), bytes, colour(p))).collect();
+            a.largest(Place::Card).into_iter().map(|(p, bytes)| (pt_name(p), bytes, colour(p))).collect();
         if a.free[Place::Card as usize] > 0 {
-            parts.push(("heaps' free space", a.free[Place::Card as usize], free));
+            parts.push(("livre nos heaps", a.free[Place::Card as usize], free));
         }
         parts.sort_by_key(|&(_, bytes, _)| std::cmp::Reverse(bytes));
         let named = a.total(Place::Card);
@@ -685,12 +705,12 @@ mod sampler {
         rows.push(meter(stacked, Some(share(budget)), 4));
         if unnamed > 0 {
             let at = parts.iter().position(|p| p.1 < unnamed).unwrap_or(parts.len());
-            parts.insert(at, ("named by no pool", unnamed, unnamed_c));
+            parts.insert(at, ("sem nome", unnamed, unnamed_c));
         }
         let small: u64 = parts.iter().filter(|p| p.1 < ROW_LEAST).map(|p| p.1).sum();
         parts.retain(|p| p.1 >= ROW_LEAST);
         if small > 0 {
-            parts.push(("the smaller ones", small, other));
+            parts.push(("os menores", small, other));
         }
         for (name, bytes, c) in parts {
             // The remainder's name in the panel's dim tone: its colour is
@@ -747,13 +767,13 @@ mod sampler {
             }
             let mut rows = vec![Row { band: Band::Head, spans: head }];
             if let Some([rw, rh, ow, oh]) = crate::dlss::dispatch_sizes() {
-                rows.push(line("Render", format!("{rw}x{rh} > {ow}x{oh}"), Tone::Value));
+                rows.push(line("Resolução", format!("{rw}x{rh} > {ow}x{oh}"), Tone::Value));
             }
             if Size::of(self.toggles) == Size::Simple {
                 if let Some([one, _, _]) = super::frame_lows(self.minute.iter().copied()) {
-                    rows.push(line("1% low", rate_and_time(one), Tone::Value));
+                    rows.push(line("mínimo 1%", rate_and_time(one), Tone::Value));
                 } else {
-                    rows.push(line("1% low", "-", Tone::Dim));
+                    rows.push(line("mínimo 1%", "-", Tone::Dim));
                 }
                 return Panel { columns: COLUMNS, rows };
             }
@@ -780,18 +800,18 @@ mod sampler {
             // slowest thousandth of them, each as the mean of those
             // frames' times (at least one frame), and the longest.
             if let Some([one, tenth, longest]) = super::frame_lows(self.minute.iter().copied()) {
-                rows.push(line("1% low", rate_and_time(one), Tone::Value));
-                rows.push(line("0.1% low", rate_and_time(tenth), Tone::Value));
-                rows.push(line("longest", rate_and_time(longest), Tone::Dim));
+                rows.push(line("mínimo 1%", rate_and_time(one), Tone::Value));
+                rows.push(line("mínimo 0,1%", rate_and_time(tenth), Tone::Value));
+                rows.push(line("mais lento", rate_and_time(longest), Tone::Dim));
             } else {
-                for label in ["1% low", "0.1% low", "longest"] {
+                for label in ["mínimo 1%", "mínimo 0,1%", "mais lento"] {
                     rows.push(line(label, "-", Tone::Dim));
                 }
             }
             // The card's last second, from the frame line.
             let [busy, copied] = [&BUSY, &COPIED].map(|v| f32::from_bits(v.load(Ordering::Relaxed)));
             if !busy.is_nan() {
-                rows.push(line("GPU", format!("{busy:.0}%  {copied:.0} MB/frame"), Tone::Value));
+                rows.push(line("GPU", format!("{busy:.0}%  {copied:.0} MB/quadro"), Tone::Value));
             }
             // The processors: this process's share of all of them, and the
             // whole PC's (near 100% the PC is the limit, not the card).
@@ -800,9 +820,9 @@ mod sampler {
                 rows.push(line("CPU", format!("{own:.0}%  PC {pc:.0}%"), tone));
                 if let Some(busiest) = busiest {
                     let tone = if busiest >= 90.0 { Tone::Fixed } else { Tone::Value };
-                    rows.push(line("busiest thread", format!("{busiest:.0}%"), tone));
+                    rows.push(line("thread mais ocupada", format!("{busiest:.0}%"), tone));
                 } else {
-                    rows.push(line("busiest thread", "-", Tone::Dim));
+                    rows.push(line("thread mais ocupada", "-", Tone::Dim));
                 }
             }
             // Memory: the process's private memory in the PC's physical
@@ -818,7 +838,7 @@ mod sampler {
                 memory(&mut rows, g[0][0], g[0][1]);
                 if g[1][1] >= 1 << 29 {
                     let tone = if g[1][1] > g[1][0] { Tone::Fixed } else { Tone::Value };
-                    rows.push(line("shared", format!("{:.1} / {:.1} GB", gb(g[1][1]), gb(g[1][0])), tone));
+                    rows.push(line("compartilhada", format!("{:.1} / {:.1} GB", gb(g[1][1]), gb(g[1][0])), tone));
                 }
             }
             // Reflex 2 Frame Warp metrics (only shown in the expanded panel when enabled).
@@ -831,9 +851,9 @@ mod sampler {
             // made, those being made now and those queued behind them (the
             // queue's count holds both).
             let [made, loaded, making, waiting] = crate::pipeline::host_counts();
-            rows.push(line("pipelines", format!("{}", made + loaded), Tone::Value));
+            rows.push(line("pipelines prontas", format!("{}", made + loaded), Tone::Value));
             if waiting > 0 {
-                rows.push(line("compiling", format!("{making} now, {} queued", waiting.saturating_sub(making)), Tone::Fixed));
+                rows.push(line("compilando", format!("{making} agora, {} na fila", waiting.saturating_sub(making)), Tone::Fixed));
             }
             Panel { columns: COLUMNS, rows }
         }
@@ -869,12 +889,12 @@ mod sampler {
         #[test]
         fn vram_rows_distinguish_target_from_dxgi_budget() {
             let rows = vram_rows(10 << 30, Some(8 << 30), 9 << 30);
-            assert_eq!(rows[0], line("VRAM", "used 10.0  target 8.0 GB", Tone::Fixed));
-            assert_eq!(rows[1], line("DXGI budget", "9.0 GB", Tone::Value));
+            assert_eq!(rows[0], line("VRAM", "usa 10.0  alvo 8.0 GB", Tone::Fixed));
+            assert_eq!(rows[1], line("limite do Windows", "9.0 GB", Tone::Value));
             let rows = vram_rows(9 << 30, Some(8 << 30), 9 << 30);
             assert_eq!(rows[0].spans[1].tone, Tone::Value);
             let rows = vram_rows(8 << 30, None, 9 << 30);
-            assert_eq!(rows[0], line("VRAM", "used 8.0 GB", Tone::Value));
+            assert_eq!(rows[0], line("VRAM", "usa 8.0 GB", Tone::Value));
         }
 
         #[test]
