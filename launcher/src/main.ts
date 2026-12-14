@@ -2084,7 +2084,8 @@ function renderLafyTab(): string {
   if (!s) return `<div class="flat-rows">${toggle}</div>`
   if (!s.available && !s.installed) {
     return `<div class="flat-rows">${toggle}</div>
-      <p class="setting-desc">Esta versão não traz o Lafy Music (falta a pasta <code>lafy</code> ao lado do vodka.exe).</p>`
+      <p class="setting-desc">O Lafy Music é do dukezaummm e só ele distribui: baixe o instalador oficial na página dele e siga as instruções de lá.</p>
+      <button type="button" class="btn sm primary" data-action="open-link" data-link="lafy-releases">${icons.download}<span>Baixar o Lafy Music (página oficial)</span></button>`
   }
   return `
     <div class="flat-rows">${toggle}</div>
@@ -5094,22 +5095,15 @@ function drawVersions(): void {
   drawVersionsProgress()
 }
 
-/** Brasa 2.0.28: the special thanks, shown each time the launcher opens (a click, Esc or the
- *  button closes it). */
-const THANKS_NAMES = [
-  'Sn0w',
-  'Augusto',
-  'itsmoonzz',
-  'omega77',
-  'correa',
-  'gabrielposser',
-  'bilurosachoque',
-  'khimero',
-  'lopes',
-  'lussindo',
-  'iagofrança',
-  'hardzerahgames',
+/** Brasa: what is new in this version, shown on the first open of each version (a click, Esc or
+ *  the button closes it). */
+const WELCOME_NEWS: [string, string][] = [
+  ['MVFG frame generation, from 2× up to 6× on any card.', 'Geração de quadros MVFG, de 2× até 6× em qualquer placa.'],
+  ['Textures and object detail come back after the pause and after memory peaks.', 'Texturas e detalhe dos objetos voltam depois da pausa e dos picos de memória.'],
+  ['A 30 fps profile for 8 GB cards that takes load off the processor.', 'Perfil de 30 fps para placas de 8 GB que tira peso do processador.'],
+  ['Saves from other builds, and the Tips and Fixes tabs.', 'Saves de outras builds, e as abas Orientações e Correções.'],
 ]
+const WELCOME_SEEN_KEY = 'brasa.welcome.seen'
 let thanksOpen = false
 
 function toggleThanks(open = !thanksOpen): void {
@@ -5129,18 +5123,21 @@ function drawThanks(): void {
     <section class="ver-modal-card thanks-card" role="dialog" aria-modal="true" aria-labelledby="thanks-title">
       <header class="ver-modal-head">
         <div>
-          <h2 id="thanks-title">Agradecimentos especiais</h2>
+          <h2 id="thanks-title">${t('Welcome to Brasa', 'Bem-vindo ao Brasa')} ${esc(boot?.appVersion ? `v${boot.appVersion}` : '')}</h2>
         </div>
-        <button type="button" class="ver-modal-close" data-action="close-thanks" aria-label="Fechar">
+        <button type="button" class="ver-modal-close" data-action="close-thanks" aria-label="${t('Close', 'Fechar')}">
           <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
         </button>
       </header>
       <div class="ver-modal-body">
-        <p class="thanks-lead">O Brasa ${esc(boot?.appVersion ? `v${boot.appVersion}` : '')} só chegou aqui com a ajuda de:</p>
-        <ul class="thanks-names">${THANKS_NAMES.map(name => `<li>${esc(name)}</li>`).join('')}</ul>
-        <p class="thanks-all">E a todos os viewers que acompanharam as lives, testaram e mandaram logs: muito obrigado!</p>
+        <p class="thanks-lead">${t('New in this version:', 'Novo nesta versão:')}</p>
+        <ul class="guide-list">${WELCOME_NEWS.map(item => `<li>${esc(t(...item))}</li>`).join('')}</ul>
+        <p class="thanks-all">${t(
+          'Engine based on VODKA, Sherex AMD and larp (GPL-3.0). Full credits in the licencas folder.',
+          'Motor baseado na VODKA, no Sherex AMD e no larp (GPL-3.0). Créditos completos na pasta licencas.',
+        )}</p>
         <div class="clean-actions">
-          <button type="button" class="btn primary" data-action="close-thanks">Bora jogar</button>
+          <button type="button" class="btn primary" data-action="close-thanks">${t("Let's play", 'Bora jogar')}</button>
         </div>
       </div>
     </section>`
@@ -6155,8 +6152,12 @@ async function main(): Promise<void> {
   void refreshReady()
   void refreshSettings()
   void refreshBindings()
-  // the special thanks, each time the launcher opens.
-  toggleThanks(true)
+  // Brasa: the welcome screen, once per version.
+  // Brasa: the welcome once per version.
+  if (localStorage.getItem(WELCOME_SEEN_KEY) !== boot?.appVersion) {
+    localStorage.setItem(WELCOME_SEEN_KEY, boot?.appVersion ?? '')
+    toggleThanks(true)
+  }
   void checkPackageMissing()
     .then(() => checkCacheEpoch())
     .then(() => checkPagefile())

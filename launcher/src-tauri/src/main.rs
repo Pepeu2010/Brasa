@@ -371,6 +371,8 @@ const COMMUNITY_LINKS: &[(&str, &str)] = &[
     ("nvidia-driver", "https://www.nvidia.com/en-us/geforce/drivers/"),
     // where the Brasa updates are published (the updater downloads from here).
     ("brasa-releases", "https://github.com/Pepeu2010/Brasa/releases"),
+    // the Lafy Music radio, from its author's own releases (it has no open licence: not in the package).
+    ("lafy-releases", "https://github.com/dukezaummm/Lafy-Music/releases/latest"),
 ];
 
 /// The folder `vodka.exe` runs from (its runtimes, the MFG ini), or the
