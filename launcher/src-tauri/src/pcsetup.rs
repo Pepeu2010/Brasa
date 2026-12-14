@@ -438,21 +438,16 @@ pub fn pagefile_check() -> Check {
 }
 
 fn check_gpu(facts: &Facts) -> Check {
-    let title = "Graphics card";
+    let title = "Placa de vídeo";
     if facts.gpu.is_empty() {
-        return Check::new("gpu", title, Status::Info, "Could not be read.");
+        return Check::new("gpu", title, Status::Info, "Não deu para ler a placa.");
     }
-    let vram = format!("{} · {:.0} GB VRAM", facts.gpu, facts.vram_gb);
+    let vram = format!("{} · {:.0} GB de VRAM", facts.gpu, facts.vram_gb);
     match facts.vendor {
+        // Brasa: o tradutor de shaders AMD do motor é feito para estas placas.
+        0x1002 => Check::new("gpu", title, Status::Ok, format!("{vram}. O Brasa é feito para placas AMD.")),
         0x10de => Check::new("gpu", title, Status::Ok, vram),
-        0x1002 => Check::new(
-            "gpu",
-            title,
-            Status::Warn,
-            format!("{vram}. VODKA is tuned and tested on NVIDIA only; AMD cards often crash in the shader compiler. LarpCity has a separate AMD build."),
-        )
-        .fix("Open LarpCity releases", false, false),
-        _ => Check::new("gpu", title, Status::Warn, format!("{vram}. VODKA is tuned and tested on NVIDIA only.")),
+        _ => Check::new("gpu", title, Status::Warn, format!("{vram}. Placa não testada com o Brasa.")),
     }
 }
 

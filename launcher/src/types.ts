@@ -1,13 +1,7 @@
+// Os formatos que o backend em Rust devolve (serde em camelCase).
+
 export type Values = Record<string, string>
-export type Tab = 'Play' | 'Setup' | 'Saves' | 'Settings' | 'Runtimes' | 'Console' | 'Shaders' | 'Guide' | 'Fixes'
 export type ProcessKind = 'play' | 'shaders' | 'profile'
-export type SettingsTab = 'graphics' | 'upscaling' | 'keybinds' | 'game' | 'music' | 'advanced'
-export type SprintMode = 'click' | 'hold' | 'tap' | 'holda'
-export type PromptStyle = 'auto' | 'keys' | 'xbox' | 'playstation'
-export type AutoCenterMode = 'auto' | 'off' | 'on'
-export type LogFilter = 'all' | 'game' | 'shaders'
-export type PresetId = 'ember' | 'obsidian' | 'paper' | 'zinc' | 'chalk' | 'ink'
-export type BackendPresetId = 'ember' | 'obsidian' | 'paper' | 'zinc' | 'chalk'
 
 export interface Paths {
   gameDir: string
@@ -18,92 +12,40 @@ export interface Paths {
   shaderReplace: string
 }
 
+// O launcher só mexe nos campos que mostra; os outros voltam ao backend como vieram.
 export interface LaunchOptions {
   console: string
   resolution: string
   skipIntro: boolean
-  streamBudget: number | null
-  cardBudget: number | null
-  ultimateEdition: boolean
-  viceCityPack: boolean
-  dlssPreset: string
-  dlssInt8: string
-  rt: string
-  mipBias: number | null
-  subrenderWorkers: number
-  lazyPipelines: boolean
   perfOverlay: boolean
-  ultrawide: boolean
-  allowTearing: boolean
   vsync: boolean
-  weatherFix: boolean
-  dsTriggers: boolean
-  dsTriggerStrength: string
-  dsLightbar: string
-  dsHaptics: boolean
-  dstorageCacheGb: number | null
-  useMfgUnlocker: boolean
-  mfgUnlocker: string
-  keyboardMouse: boolean
-  asyncCompute: boolean
-  deferLists: boolean
-  rtHoldFrames: number | null
-  autoUpdate: boolean
-  shareLogs: boolean
-  antiLag: boolean
-  brasaDefaults: number
-  /** Brasa: 'stable' or 'test' (test releases offered too). */
-  updateChannel: string
-  /** Brasa: the exclusive fullscreen the driver's Radeon Super Resolution needs. */
+  allowTearing: boolean
   exclusiveFullscreen: boolean
-  rtOff: boolean
-  /** Brasa: LARP_ALIAS_OVERLAP_LIMIT=0 (less VRAM, may bring sparkles back). */
-  vramSaver: boolean
-  /** Brasa: keeps LARP_ALIAS_OVERLAP_LIMIT on a card under 10 GB (no sparkles on water, more VRAM). */
-  waterFix: boolean
-  /** Brasa: a picture of another aspect than the monitor's: 'stretch', 'crop' or 'bars'. */
   fillScreen: string
-  /** Brasa 1.16.28: the button prompts, LARP_PROMPTS: 'auto', 'playstation', 'xbox' or 'keys'. */
-  prompts: string
-  /** Brasa 1.17: how a PlayStation pad comes in, LARP_DUALSENSE: 'auto', 'direct' or 'remapper'. */
-  psPad: string
-  /** Brasa 1.17: "Segurar a VRAM", LARP_POOL_LIMIT: 'auto', 'off', 'scenes', 'game' or 'total'. */
+  rtOff: boolean
+  vramSaver: boolean
+  waterFix: boolean
   vramHold: string
-  /** Brasa 1.17: the card's use it holds at, LARP_POOL_LIMIT_MB (null: the system's limit). */
-  vramHoldMb: number | null
-  /** Brasa 2.0: the detail governor, LARP_DETAIL_GOVERNOR: 'auto', 'on' or 'off'. */
   detailGovernor: string
-  /** Brasa 2.0: the cache generation this config cleaned for (cleanup::CACHE_EPOCH). */
-  cacheEpoch: number
-  /** Brasa 1.16.28: the bundled Kerosene mod menu beside vodka.exe. */
+  asyncCompute: boolean
+  lazyPipelines: boolean
+  antiLag: boolean
+  autoUpdate: boolean
+  updateChannel: string
+  keyboardMouse: boolean
+  prompts: string
+  psPad: string
+  dsTriggers: boolean
   kerosene: boolean
-  /** Brasa 1.17: the bundled Lafy Music radio (on VISE) beside vodka.exe. */
   lafyMusic: boolean
-}
-
-/** Brasa 1.17: the Lafy Music radio's own settings (launcher `lafy.rs`). */
-export interface LafySettings {
-  available: boolean
-  installed: boolean
-  dataDir: string
-  musicDir: string
-  defaultMusicDir: string
-  links: string
-  start: string
-  spotify: boolean
-  spotifyLaunch: boolean
-  youtubeAutoDownload: boolean
-}
-
-export interface Theme {
-  preset: string
-  colors: Values
+  cacheEpoch: number
+  [other: string]: unknown
 }
 
 export interface Config {
   paths: Paths
   launch: LaunchOptions
-  theme: Theme
+  theme: unknown
 }
 
 export interface Definition {
@@ -118,63 +60,9 @@ export interface Definition {
 
 export interface Bootstrap {
   appVersion: string
-  /** Brasa: 'amd' (Brasa) or 'rdna' (Brasa RDNA). */
-  appEdition: string
   config: Config
-  configPath: string
-  defaultLaunch: LaunchOptions
   definitions: Definition[]
   notice: string | null
-}
-
-export interface UpdateInfo {
-  currentVersion: string
-  latestVersion: string
-  updateAvailable: boolean
-  releaseName: string
-  releaseUrl: string
-  notes: string
-  assetUrl: string | null
-  assetSize: number | null
-  checksumsUrl: string | null
-  source?: string
-  /** Brasa: the release brasa-compat.json names for this PC, and why. */
-  recommended: boolean
-  /** That release is older than the installed one (installed only when asked). */
-  downgrade: boolean
-  whyPt: string
-  whyEn: string
-  /** Brasa: the edition of the release offered and of this launcher ('amd' / 'rdna'). */
-  edition: string
-  currentEdition: string
-  /** The release offered is a test one (GitHub pre-release). */
-  prerelease: boolean
-  /** This PC's card is an older AMD one: Brasa RDNA is the version for it (picked by hand). */
-  suggestRdna: boolean
-}
-
-/** Brasa: a release in the version list (older, test and both editions). */
-export interface ReleaseEntry {
-  tag: string
-  version: string
-  edition: string
-  prerelease: boolean
-  name: string
-  published: string
-  notes: string
-  url: string
-  assetUrl: string
-  assetName: string
-  assetSize: number
-  checksumsUrl: string | null
-  installed: boolean
-}
-
-export interface UpdateProgress {
-  stage: string
-  message: string
-  bytes: number
-  total: number | null
 }
 
 export interface Hardware {
@@ -184,16 +72,27 @@ export interface Hardware {
   os: string
 }
 
+export interface Memory {
+  totalBytes: number
+  availBytes: number
+  commitAvailBytes: number
+}
+
+export type Tier = 'maximo' | 'ultra' | 'alto' | 'medio' | 'baixo' | 'minimo'
+
+export interface Presets {
+  recommended: Tier
+  presets: [Tier, [string, string][]][]
+}
+
 export interface ProcessStatus {
   kind: ProcessKind
   active: boolean
   message: string
   done: number | null
   total: number | null
-  /** Brasa: bytes of game files read while the shaders are looked for. */
   scanned: number | null
   scanTotal: number | null
-  /** Brasa: the game's pipelines made after the shaders. */
   pipelines: number | null
   pipelinesTotal: number | null
   failed: boolean
@@ -204,19 +103,44 @@ export interface LogLine {
   text: string
 }
 
-export interface StoredLogLine extends LogLine {
-  category: 'game' | 'shaders'
-  timestamp: string
+export interface CacheCheck {
+  mark: boolean
+  oldEpoch: boolean
+  hasCache: boolean
+  epoch: number
 }
 
-/** Brasa: the latest crash report (`crashreport::Last`). */
-export interface LastCrash {
-  /** When its session started (`11/12/2026 12:43:54`). */
-  when: string
-  /** Whether that session was the last one (nothing ran after it). */
-  fresh: boolean
-  /** The lines the console showed at its end. */
-  lines: string[]
+export interface CleanReport {
+  removed: string[]
+  failed: string[]
+  freed: number
+}
+
+export interface UpdateInfo {
+  currentVersion: string
+  latestVersion: string
+  updateAvailable: boolean
+  /** A oferecida é mais velha que a instalada: só a pedido. */
+  downgrade: boolean
+  releaseName: string
+  notes: string
+}
+
+export interface UpdateProgress {
+  stage: string
+  message: string
+  bytes: number
+  total: number | null
+}
+
+export interface SetupCheck {
+  id: string
+  title: string
+  status: 'ok' | 'warn' | 'bad' | 'info'
+  detail: string
+  fix?: string | null
+  admin: boolean
+  reboot: boolean
 }
 
 export interface Package {
@@ -236,56 +160,6 @@ export interface RuntimeProgress {
   total: number | null
 }
 
-export interface PathCheckState {
-  state: 'ok' | 'missing' | 'optional' | 'error'
-  detail: string
-}
-
-export interface ShaderStats {
-  translated: number | null
-  total: number | null
-  cached: number | null
-  pipelines: number | null
-}
-
-export interface LiveTelemetry {
-  startedAt: number | null
-  fps: number | null
-  frameMs: number | null
-}
-
-export interface Bindings {
-  sensitivity: number
-  nativeAim: boolean
-  aimSensitivity: number
-  invertY: boolean
-  menuMouse: boolean
-  prompts: PromptStyle
-  keyboardDriving: boolean
-  vehicleAutoCenter: AutoCenterMode
-  nativeActions: boolean
-  wheelWeaponSwitch: boolean
-  sprintMode: SprintMode
-  keys: Record<string, string[]>
-}
-
-export interface BindingsPayload {
-  path: string
-  exists: boolean
-  bindings: Bindings
-}
-
-export interface SetupCheck {
-  id: string
-  title: string
-  status: 'ok' | 'warn' | 'bad' | 'info'
-  detail: string
-  fix?: string | null
-  admin: boolean
-  reboot: boolean
-}
-
-/** A `saves` folder of the game (Rust `saves::Source`). */
 export interface SaveSource {
   saves: string
   label: string
@@ -302,4 +176,38 @@ export interface SaveOverview {
   library: string
   lastFound: string | null
   sources: SaveSource[]
+}
+
+export interface LastCrash {
+  when: string
+  fresh: boolean
+  lines: string[]
+}
+
+export interface Bindings {
+  sensitivity: number
+  nativeAim: boolean
+  aimSensitivity: number
+  invertY: boolean
+  menuMouse: boolean
+  prompts: string
+  keyboardDriving: boolean
+  vehicleAutoCenter: string
+  nativeActions: boolean
+  wheelWeaponSwitch: boolean
+  sprintMode: string
+  keys: Record<string, string[]>
+}
+
+export interface BindingsPayload {
+  path: string
+  exists: boolean
+  bindings: Bindings
+}
+
+export interface LafySettings {
+  available: boolean
+  installed: boolean
+  musicDir: string
+  [other: string]: unknown
 }

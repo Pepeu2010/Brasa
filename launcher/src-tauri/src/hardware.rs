@@ -106,6 +106,35 @@ pub fn total_ram() -> u64 {
     0
 }
 
+/// The PC's memory now, for the shader preparation's check (each pipeline worker wants 1.5 GB free).
+#[derive(Clone, Debug, Default, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Memory {
+    pub total_bytes: u64,
+    pub avail_bytes: u64,
+    pub commit_avail_bytes: u64,
+}
+
+#[cfg(windows)]
+pub fn memory() -> Memory {
+    use windows::Win32::System::SystemInformation::{GlobalMemoryStatusEx, MEMORYSTATUSEX};
+    let mut status = MEMORYSTATUSEX { dwLength: std::mem::size_of::<MEMORYSTATUSEX>() as u32, ..Default::default() };
+    // SAFETY: a sized structure the call fills.
+    match unsafe { GlobalMemoryStatusEx(&mut status) } {
+        Ok(()) => Memory {
+            total_bytes: status.ullTotalPhys,
+            avail_bytes: status.ullAvailPhys,
+            commit_avail_bytes: status.ullAvailPageFile,
+        },
+        Err(_) => Memory::default(),
+    }
+}
+
+#[cfg(not(windows))]
+pub fn memory() -> Memory {
+    Memory::default()
+}
+
 /// the first hardware adapter's vendor, device and user-mode driver version
 /// (`vendor:device:driver`), for knowing when prepared pipelines go stale (a driver update).
 /// Empty when DXGI gives none.

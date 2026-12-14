@@ -36,9 +36,13 @@ pub const ACTION_KEYS: &[&str] = &[
     "SwitchShoulder",
     "Dive",
     "VehicleAim",
+    "Horn",
     "Handbrake",
     "AircraftYawLeft",
     "AircraftYawRight",
+    "AircraftPitchForward",
+    "AircraftPitchBack",
+    "AircraftGear",
     "Focus",
     "RightStickMouse",
     "LookUp",
@@ -55,9 +59,13 @@ const BACKFILL_ACTIONS: &[&str] = &[
     "SwitchShoulder",
     "Dive",
     "VehicleAim",
+    "Horn",
     "Handbrake",
     "AircraftYawLeft",
     "AircraftYawRight",
+    "AircraftPitchForward",
+    "AircraftPitchBack",
+    "AircraftGear",
     "Focus",
     "RightStickMouse",
 ];
@@ -119,9 +127,13 @@ impl Default for Bindings {
             ("SwitchShoulder", &["X"][..]),
             ("Dive", &["Ctrl"][..]),
             ("VehicleAim", &["Mouse2"][..]),
+            ("Horn", &["N"][..]),
             ("Handbrake", &["Space"][..]),
             ("AircraftYawLeft", &["Q"][..]),
             ("AircraftYawRight", &["E"][..]),
+            ("AircraftPitchForward", &["Shift"][..]),
+            ("AircraftPitchBack", &["Ctrl"][..]),
+            ("AircraftGear", &["G"][..]),
             ("Focus", &["CapsLock", "Mouse4"][..]),
             ("RightStickMouse", &["Alt"][..]),
             ("LookUp", &["I"][..]),
@@ -379,8 +391,11 @@ pub fn parse(text: &str) -> Result<Bindings> {
                 .to_owned();
             continue;
         }
+        // Brasa: an action of another build's file (e.g. `Horn`) is left out, not a reason to refuse the
+        // whole file: the next save writes it without that line.
         let Some(action) = canonical_action(key) else {
-            bail!("bindings.ini line {line_no}: unknown binding '{key}'");
+            eprintln!("bindings.ini line {line_no}: unknown binding '{key}', ignored");
+            continue;
         };
         seen_actions.insert(action);
         let entry = b.keys.entry(action.to_owned()).or_default();
@@ -491,9 +506,16 @@ pub fn format_ini(b: &Bindings) -> String {
         "SwitchShoulder",
         "Dive",
         "VehicleAim",
+        "Horn",
         "Handbrake",
         "AircraftYawLeft",
         "AircraftYawRight",
+        "AircraftPitchForward",
+        "AircraftPitchBack",
+        "AircraftGear",
+    "AircraftPitchForward",
+    "AircraftPitchBack",
+    "AircraftGear",
         "Focus",
         "RightStickMouse",
     ] {
@@ -562,6 +584,13 @@ pub fn save(path: &Path, bindings: Bindings) -> Result<BindingsPayload> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn an_action_of_another_build_is_ignored() {
+        let b = parse("Teleport = T\nHorn = H\nHeadlights = L\n").expect("the other lines still load");
+        assert_eq!(b.keys["Horn"], vec!["H".to_owned()]);
+        assert!(!b.keys.contains_key("Teleport"));
+    }
 
     #[test]
     fn default_bindings_roundtrip_and_preserve_rockstar_pc_defaults() {

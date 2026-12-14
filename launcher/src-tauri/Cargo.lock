@@ -174,7 +174,7 @@ dependencies = [
 
 [[package]]
 name = "brasa-launcher"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "anyhow",
  "reqwest 0.12.28",

@@ -101,6 +101,11 @@ fn hardware_info() -> hardware::Hardware {
 }
 
 #[tauri::command]
+fn memory_info() -> hardware::Memory {
+    hardware::memory()
+}
+
+#[tauri::command]
 fn check_path(key: String, path: PathBuf) -> Reply<()> {
     reply(validate_path(&key, &path))
 }
@@ -666,6 +671,7 @@ fn main() {
             package_missing,
             pagefile_check,
             hardware_info,
+            memory_info,
             check_path,
             save_config,
             load_settings,
