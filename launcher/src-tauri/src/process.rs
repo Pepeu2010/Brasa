@@ -489,6 +489,7 @@ fn prepare_command(config: &Config, root: &Path, kind: Kind) -> Result<Command> 
     if kind == Kind::Play {
         apply_brasa_settings(&data, &config.launch);
     }
+    let upscaler_bias = crate::settings::load(&data).ok().and_then(|values| upscaler_mip_bias(&values));
     child.env("LARP_DATA_DIR", data);
     let dlss_dir = resolve_runtime_dir(root, &paths.game_dir, "dlss", "nvngx_dlss.dll")
         .unwrap_or_else(|| root.join("dlss"));
@@ -631,8 +632,12 @@ fn prepare_command(config: &Config, root: &Path, kind: Kind) -> Result<Command> 
     if launch.ds_lightbar != "dynamic" && !launch.ds_lightbar.is_empty() {
         child.env("LARP_DS_LIGHTBAR", &launch.ds_lightbar);
     }
-    if let Some(bias) = launch.mip_bias {
-        child.env("LARP_MIP_BIAS", bias.to_string());
+    // Brasa: unset, AMD's and Intel's bias for the upscaler in settings.ini ([`upscaler_mip_bias`]):
+    // textures drawn at 720p were the 720p levels, and small things near the camera (a coffee pot on
+    // the counter) came out blurred (RX 7600, 14/12). A number, not `auto-soft`: the title makes its
+    // samplers before the upscaler starts, and those kept the automatic mode's 0.
+    if let Some(bias) = launch.mip_bias.or(upscaler_bias) {
+        child.env("LARP_MIP_BIAS", format!("{bias:.3}"));
     }
     if let Some(cap) = launch.dstorage_cache_gb {
         child.env("LARP_DSTORAGE_CACHE_GB", cap.to_string());
@@ -801,6 +806,23 @@ fn rt_back_value(key: &str) -> &'static str {
         "rt_lod_light_shadows" | "rt_dynamic_shadows" => "on",
         _ => "medium",
     }
+}
+
+/// AMD's and Intel's texture bias for the upscaler settings.ini asks for (FSR, XeSS or DLSS):
+/// log2 of the render scale (quality, 2/3: -0.585); none at native or with the title's own.
+fn upscaler_mip_bias(values: &crate::settings::Values) -> Option<f32> {
+    if !matches!(values.get("upscaler").map(String::as_str), Some("fsr" | "xess" | "dlss")) {
+        return None;
+    }
+    let scale: f32 = match values.get("upscaler_mode").map(String::as_str) {
+        Some("native") => return None,
+        Some("ultra quality") => 0.77,
+        Some("balanced") => 0.58,
+        Some("performance") => 0.5,
+        Some("ultra performance") => 1.0 / 3.0,
+        _ => 2.0 / 3.0,
+    };
+    Some(scale.log2())
 }
 
 /// before the game starts, the recommended preset (`crate::presets`) for unset options and
@@ -1789,6 +1811,17 @@ fn diagnose_cpp_exception(kind: Kind, crash_tail: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_texture_bias_follows_the_upscaler() {
+        let v = |pairs: &[(&str, &str)]| pairs.iter().map(|(k, x)| (k.to_string(), x.to_string())).collect();
+        let q = upscaler_mip_bias(&v(&[("upscaler", "fsr"), ("upscaler_mode", "quality")])).unwrap();
+        assert!((q + 0.585).abs() < 0.001, "{q}");
+        assert!((upscaler_mip_bias(&v(&[("upscaler", "xess"), ("upscaler_mode", "performance")])).unwrap() + 1.0).abs() < 0.001);
+        assert_eq!(upscaler_mip_bias(&v(&[("upscaler", "fsr"), ("upscaler_mode", "native")])), None);
+        assert_eq!(upscaler_mip_bias(&v(&[("upscaler", "off")])), None);
+        assert_eq!(upscaler_mip_bias(&v(&[])), None);
+    }
 
     #[test]
     fn shaders_mark_follows_the_install_and_the_game() {
