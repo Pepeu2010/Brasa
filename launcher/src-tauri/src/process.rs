@@ -10,7 +10,7 @@ use std::{
 
 use anyhow::{Context, Result, ensure};
 use serde::{Deserialize, Serialize};
-use tauri::{AppHandle, Emitter};
+use tauri::{AppHandle, Emitter, Manager};
 
 use crate::{
     config::{self, Config, GAME_EXE},
@@ -1463,7 +1463,17 @@ impl Runner {
                 first.arg("nvprofile");
             }
         };
-        let report = self.execute(first, output)?;
+        // The launcher out of the way while the game runs: a window in front of it hides the
+        // overlays drawn over the game (Kerosene's F4 menu, 14/12: "drawn but not shown").
+        let window = (kind == Kind::Play).then(|| output.app.get_webview_window("main")).flatten();
+        if let Some(w) = &window {
+            let _ = w.minimize();
+        }
+        let report = self.execute(first, output);
+        if let Some(w) = &window {
+            let _ = w.unminimize();
+        }
+        let report = report?;
         if kind == Kind::Profile
             && report.exit.code() == Some(2)
             && !self.active.lock().unwrap().cancelled
